@@ -75,6 +75,10 @@ const authGuard: Handle = async ({ event, resolve }) => {
 	}
 
 	const { pathname } = event.url;
+	// The Volunteer Guide moved to the public /volunteer. Its old address sits
+	// under /app, so it is forwarded here, before the sign-in check, or a
+	// volunteer holding the old link would be sent to /login first.
+	if (pathname === '/app/library/volunteer') redirect(308, '/volunteer');
 	const needsAuth = authedPrefixes.some((p) => pathname === p || pathname.startsWith(p + '/'));
 	if (needsAuth) {
 		if (!event.locals.claims) redirect(303, `/login?next=${encodeURIComponent(pathname)}`);
