@@ -220,6 +220,7 @@
 	tasks={queueTasks}
 	connection={queue.connection}
 	pendingCount={queue.pendingCount}
+	loadFailed={data.loadFailed}
 	failed={queue.failed.map((f) => ({ id: f.id, message: f.failure ?? 'It did not save.' }))}
 	{busy}
 	onCheckIn={checkIn}

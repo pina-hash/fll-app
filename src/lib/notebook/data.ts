@@ -12,6 +12,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '$lib/supabase/database.types';
 import { parseResolvedRoles, type ResolvedRole } from '$lib/console/types';
 import type { NotebookSectionId } from '$lib/content/notebook';
+import { loadFailed } from '$lib/student/load-problem';
 import {
 	NOTEBOOK_SECTION_IDS,
 	bySortThenCreated,
@@ -38,6 +39,8 @@ export interface NotebookData {
 	photos: SeasonPhoto[];
 	/** Signed URL per storage_path, for every image the notebook can show. */
 	photoUrls: Record<string, string>;
+	/** A read failed: the page says so rather than showing an empty notebook. */
+	loadFailed: boolean;
 }
 
 /** Print wants a page that outlives the judging queue; the app can be shorter. */
@@ -145,6 +148,7 @@ export async function loadNotebookData(supabase: Client, teamId: string): Promis
 		roles: parseResolvedRoles(rolesRes.data),
 		studentNames,
 		photos,
-		photoUrls
+		photoUrls,
+		loadFailed: loadFailed(entriesRes, recapsRes, statsRes, rolesRes, studentsRes, evidenceRes)
 	};
 }

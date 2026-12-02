@@ -27,6 +27,7 @@
 	import { STUCK_REASONS, type MyRole, type StudentTask } from './types';
 	import type { ConnectionState } from './queue.svelte';
 	import { sheet } from './sheet';
+	import LoadNotice from './LoadNotice.svelte';
 
 	interface Props {
 		team: { name: string; accent: TeamAccent | null; joinCode: string };
@@ -40,6 +41,8 @@
 		connection: ConnectionState;
 		pendingCount: number;
 		failed?: { id: string; message: string }[];
+		/** Part of this screen did not load; say so instead of looking empty. */
+		loadFailed?: boolean;
 		busy?: string;
 		onCheckIn?: () => void;
 		onClaim?: (taskId: string) => void;
@@ -67,6 +70,7 @@
 		connection,
 		pendingCount,
 		failed = [],
+		loadFailed = false,
 		busy = '',
 		onCheckIn,
 		onClaim,
@@ -151,6 +155,8 @@
 			{connectionCopy[connection]}{#if pendingCount > 0}&nbsp;{pendingCount}{/if}
 		</span>
 	</header>
+
+	{#if loadFailed}<LoadNotice what="your screen" />{/if}
 
 	{#if failed.length > 0}
 		<section class="sr__failed" role="alert">

@@ -22,6 +22,10 @@
 	let connection = $state<ConnectionState>('online');
 	let accent = $state<TeamAccent>('teal');
 	let log = $state<string[]>([]);
+	let showFailure = $state(false);
+	let failed = $derived(
+		showFailure ? [{ id: 'f1', message: 'That run did not save. Ask a mentor to check the team.' }] : []
+	);
 
 	function record(run: LoggedRun) {
 		const points = previewPoints(run.lines, MISSIONS);
@@ -157,6 +161,11 @@
 			{/each}
 		</fieldset>
 
+		<label class="opt">
+			<input type="checkbox" bind:checked={showFailure} />
+			<span>A refused run</span>
+		</label>
+
 		<fieldset class="grp">
 			<legend>Accent</legend>
 			{#each ['teal', 'chartreuse', 'magenta', 'amber'] as value (value)}
@@ -193,6 +202,8 @@
 			{history}
 			{bestPoints}
 			{connection}
+			{failed}
+			onDismissFailure={() => (showFailure = false)}
 			onLog={record}
 			onDeleteRun={recordDelete}
 			backHref="/dev/match-timer"

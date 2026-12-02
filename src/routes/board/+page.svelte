@@ -8,6 +8,7 @@
 	import { WriteQueue } from '$lib/student/queue.svelte';
 	import { boardEmail, isValidJoinCode, isValidPin, normalizeJoinCode } from '$lib/auth/student-identity';
 	import type { PageData } from './$types';
+	import LoadNotice from '$lib/student/LoadNotice.svelte';
 
 	let { data }: { data: PageData } = $props();
 
@@ -197,6 +198,7 @@
 			</div>
 			<a class="bd__match" href="/board/match">Match timer</a>
 		</header>
+		{#if data.loadFailed}<LoadNotice what="the board" />{/if}
 
 		<section class="bd__roster" aria-label="Who is here">
 			{#each data.roster as person (person.id)}

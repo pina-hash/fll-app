@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
  * The rule was a grep a session was asked to remember; this makes it a test.
  * The codepoints are escaped so this file cannot fail its own check.
  */
-const DASH = /[–—]/;
+const DASH = /[\u2013\u2014]/;
 const BINARY = /\.(png|jpe?g|gif|webp|ico|pdf|woff2?|ttf|otf|llsp3|zip)$/i;
 
 describe('writing rule', () => {
@@ -33,8 +33,8 @@ describe('writing rule', () => {
 	});
 
 	test('the check bites (positive control)', () => {
-		expect(DASH.test('a — b')).toBe(true);
-		expect(DASH.test('4:30–6:00')).toBe(true);
+		expect(DASH.test('a \u2014 b')).toBe(true);
+		expect(DASH.test('4:30\u20136:00')).toBe(true);
 		expect(DASH.test('4:30-6:00')).toBe(false);
 	});
 });

@@ -3,6 +3,7 @@
 	import { formatSince } from '$lib/console/clock';
 	import { ROLE_LABEL, type TaskStatus } from '$lib/console/types';
 	import type { PageData } from './$types';
+	import LoadNotice from '$lib/student/LoadNotice.svelte';
 
 	let { data }: { data: PageData } = $props();
 
@@ -286,6 +287,7 @@
 			{#if data.card}· {data.card.present_count} of {data.card.roster_size} here{/if}
 		</p>
 	</header>
+	{#if data.loadFailed}<LoadNotice what="this team" />{/if}
 
 	{#if message}
 		<p class="error" role="alert">{message}</p>

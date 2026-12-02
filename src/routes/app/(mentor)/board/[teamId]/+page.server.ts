@@ -1,5 +1,6 @@
 import { error } from '@sveltejs/kit';
 import { parseBoardSnapshot, parseResolvedRoles } from '$lib/console/types';
+import { loadFailed } from '$lib/student/load-problem';
 import type { PageServerLoad } from './$types';
 
 /**
@@ -16,7 +17,8 @@ import type { PageServerLoad } from './$types';
  * the wrong one has to be able to find it again and put it back.
  */
 export const load: PageServerLoad = async ({ params, locals: { supabase } }) => {
-	const { data: summaryRaw } = await supabase.rpc('board_live_summary');
+	const summaryRes = await supabase.rpc('board_live_summary');
+	const summaryRaw = summaryRes.data;
 	const summary = parseBoardSnapshot(summaryRaw);
 	const meetingId = summary?.meeting?.id ?? null;
 	const card = summary?.teams.find((t) => t.team_id === params.teamId) ?? null;
@@ -59,6 +61,7 @@ export const load: PageServerLoad = async ({ params, locals: { supabase } }) => 
 		students: studentsRes.data ?? [],
 		tasks: tasksRes.data ?? [],
 		blockers: blockersRes.data ?? [],
-		presentIds: (attendanceRes.data ?? []).map((a) => a.student_id)
+		presentIds: (attendanceRes.data ?? []).map((a) => a.student_id),
+		loadFailed: loadFailed(summaryRes, rolesRes, studentsRes, tasksRes, blockersRes, attendanceRes)
 	};
 };

@@ -10,6 +10,7 @@
 		seasonInstant,
 		seasonToday
 	} from '$lib/console/clock';
+	import { closePhaseGaps, type SetOrdinal } from '$lib/console/phase-order';
 	import { watchTables } from '$lib/console/live.svelte';
 	import type { MeetingKind } from '$lib/console/types';
 	import type { PageData } from './$types';
@@ -517,17 +518,47 @@
 				return { data: res.data, error: res.error };
 			}
 		);
-		if (removed) good = `${name} is off the plan.`;
+		if (removed) {
+			// Close the hole it left, or its two neighbours can never swap.
+			const left = data.phases.filter((p) => p.id !== id);
+			const { error } = await closePhaseGaps(setOrdinal, left);
+			if (error) message = 'That phase is off the plan, but the rest did not renumber. Reload and try again.';
+			else good = `${name} is off the plan.`;
+			await invalidateAll();
+		}
 	}
 
+	const setOrdinal: SetOrdinal = async (id, ordinal) => {
+		const res = await data.supabase.from('meeting_phases').update({ ordinal }).eq('id', id).select('id');
+		return { data: res.data, error: res.error };
+	};
+
 	async function movePhase(id: string, direction: -1 | 1) {
+		// A plan with a hole in it from before this fix is closed first, so
+		// the swap below always has an adjacent neighbour to land on.
+		const at = data.phases.find((p) => p.id === id);
+		const other = at ? neighbour(at.ordinal, direction) : null;
+		if (at && other && Math.abs(other.ordinal - at.ordinal) !== 1) {
+			busy = `phase-move:${id}`;
+			const { error } = await closePhaseGaps(setOrdinal, data.phases);
+			busy = '';
+			if (error) {
+				message = 'The phases could not be renumbered. Reload and try again.';
+				return;
+			}
+		}
 		await callRpc(`phase-move:${id}`, async () =>
 			data.supabase.rpc('meeting_phase_reorder', { p_phase_id: id, p_direction: direction })
 		);
 	}
 
+	/** The nearest phase above or below, not only the one at exactly +/- 1. */
 	function neighbour(ordinal: number, direction: -1 | 1) {
-		return data.phases.find((p) => p.ordinal === ordinal + direction) ?? null;
+		const candidates = data.phases.filter((p) => (direction === 1 ? p.ordinal > ordinal : p.ordinal < ordinal));
+		if (candidates.length === 0) return null;
+		return candidates.reduce((best, p) =>
+			Math.abs(p.ordinal - ordinal) < Math.abs(best.ordinal - ordinal) ? p : best
+		);
 	}
 
 	// --- building the season --------------------------------------------------

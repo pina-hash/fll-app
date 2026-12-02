@@ -1,6 +1,7 @@
 import { error } from '@sveltejs/kit';
 import { parseResolvedRoles } from '$lib/console/types';
 import { parseMeetingNow } from '$lib/student/types';
+import { loadFailed } from '$lib/student/load-problem';
 import type { PageServerLoad } from './$types';
 
 /**
@@ -15,7 +16,8 @@ export const load: PageServerLoad = async ({ parent, locals: { supabase } }) => 
 	const { student } = await parent();
 	if (!student) error(403, 'This screen is for students.');
 
-	const { data: nowRaw } = await supabase.rpc('meeting_current');
+	const nowRes = await supabase.rpc('meeting_current');
+	const nowRaw = nowRes.data;
 	const now = parseMeetingNow(nowRaw);
 	const meetingId = now?.meeting?.id ?? null;
 
@@ -51,6 +53,7 @@ export const load: PageServerLoad = async ({ parent, locals: { supabase } }) => 
 			evidence_count: evidenceCounts.get(t.id) ?? 0
 		})),
 		presentIds,
-		checkedIn: presentIds.includes(student.studentId)
+		checkedIn: presentIds.includes(student.studentId),
+		loadFailed: loadFailed(nowRes, rolesRes, tasksRes, evidenceRes, attendanceRes)
 	};
 };
