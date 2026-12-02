@@ -9,7 +9,12 @@
 	let busy = $state(false);
 	let message = $state('');
 
-	let missing = $derived(data.cards.filter((c) => !c.href).length);
+	// A link a mentor TURNED OFF is not missing: that family was cut off on
+	// purpose, and a bulk "make the missing ones" must not quietly hand them a
+	// working link again. Bringing one back is a single deliberate tap
+	// on the team page.
+	let missing = $derived(data.cards.filter((c) => !c.href && !c.revoked).length);
+	let turnedOff = $derived(data.cards.filter((c) => c.revoked).length);
 
 	/**
 	 * Make a link for everyone who has not got one. It deliberately does NOT
@@ -21,7 +26,7 @@
 		busy = true;
 		message = '';
 		for (const card of data.cards) {
-			if (card.href) continue;
+			if (card.href || card.revoked) continue;
 			const { error } = await data.supabase.rpc('parent_access_issue', {
 				p_student_id: card.student.id
 			});
@@ -33,7 +38,9 @@
 			}
 		}
 		busy = false;
-		message = 'Every student on this team now has a parent link. Print and hand them out.';
+		message = turnedOff
+			? 'Every student now has a parent link, except the links you turned off. Print and hand them out.'
+			: 'Every student on this team now has a parent link. Print and hand them out.';
 		await invalidateAll();
 	}
 </script>
@@ -97,8 +104,12 @@
 					</div>
 				{:else}
 					<p class="pcard__none">
-						{card.revoked ? 'This link was turned off.' : 'No parent link yet.'} Make one from this page, then print
-						again.
+						{#if card.revoked}
+							This link was turned off. To give this family a link again, make one on the team page,
+							then print again.
+						{:else}
+							No parent link yet. Make one from this page, then print again.
+						{/if}
 					</p>
 				{/if}
 			</article>

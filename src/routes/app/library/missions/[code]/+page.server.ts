@@ -28,7 +28,7 @@ export const load: PageServerLoad = async ({ params, url, locals: { supabase, pr
 
 	const [teamsRes, noteRes] = await Promise.all([
 		principal?.kind === 'mentor'
-			? supabase.from('teams').select('id, name').order('name')
+			? supabase.from('teams').select('id, name').is('archived_at', null).order('name')
 			: Promise.resolve({ data: null, error: null }),
 		teamId
 			? supabase
@@ -75,7 +75,7 @@ export const actions: Actions = {
 			.eq('mission_id', missionRes.data.id)
 			.select('note');
 
-		if (updateRes.error) return fail(403, { message: updateRes.error.message });
+		if (updateRes.error) return fail(403, { message: NOT_SAVED });
 
 		if (!updateRes.data?.length) {
 			const insertRes = await supabase
@@ -83,10 +83,17 @@ export const actions: Actions = {
 				.insert({ id: crypto.randomUUID(), team_id: teamId, mission_id: missionRes.data.id, note })
 				.select('note');
 			if (insertRes.error || !insertRes.data?.length) {
-				return fail(403, { message: insertRes.error?.message ?? 'The note did not save.' });
+				return fail(403, { message: NOT_SAVED });
 			}
 		}
 
 		return { saved: true };
 	}
 };
+
+/**
+ * What a refused save says. The database's own text names tables and
+ * row-level security, which means nothing to a nine-year-old and is not
+ * something to show a stranger either.
+ */
+const NOT_SAVED = 'The note did not save. You can only write notes for your own team.';

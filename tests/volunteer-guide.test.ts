@@ -62,10 +62,12 @@ describe('volunteer guide: content shape', () => {
 		expect(new Set(ids).size).toBe(ids.length);
 	});
 
-	test('no em dashes in anything a volunteer reads', () => {
+	test('no em or en dashes in anything a volunteer reads', () => {
+		// Escaped on purpose: a literal dash here was the only one in the repo.
+		const dash = /[\u2013\u2014]/;
 		const src = readFileSync('src/lib/content/volunteer.ts', 'utf8');
 		const page = readFileSync('src/routes/volunteer/+page.svelte', 'utf8');
-		expect(src.includes('—')).toBe(false);
-		expect(page.includes('—')).toBe(false);
+		expect(dash.test(src)).toBe(false);
+		expect(dash.test(page)).toBe(false);
 	});
 });

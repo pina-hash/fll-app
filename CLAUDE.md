@@ -115,7 +115,10 @@ Machine and toolchain (WSL2, the wrapper script, the Windows build failure): [`d
 **Work happens on a `claude/**` branch and reaches `main` through
 `integration`. Nothing pushes to `main` except a person pressing Deploy.**
 `.github/workflows/README.md` is the operator's copy of this; what follows is
-the rule.
+the rule. **Exception, Mr. Pina's standing rule (2026-12-02): a session working
+ALONE with no migration rebases, runs `npm run check` and `npm test`, and pushes
+straight to `main`.** The path below is for parallel work and for anything
+carrying a migration.
 
 - **A session develops on the branch its prompt names, commits, and pushes
   that branch. It never merges to `main` and never force-pushes.** This

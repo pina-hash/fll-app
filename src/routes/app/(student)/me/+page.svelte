@@ -35,7 +35,13 @@
 	onMount(() => {
 		const stopClock = clock.start();
 		let stopQueue: (() => void) | null = null;
-		void queue.start().then((stop) => (stopQueue = stop));
+		let gone = false;
+		// `gone`: if the page is left before IndexedDB opens, stop the queue the
+		// moment it starts, or its timer replays beside the next page's queue.
+		void queue.start().then((stop) => {
+			if (gone) stop();
+			else stopQueue = stop;
+		});
 		// A phase change has to land here without a reload. Same five tables the
 		// mentor board watches, same rule: refetch, never patch.
 		const stopWatch = watchTables(
@@ -45,6 +51,7 @@
 			() => void safeInvalidateAll()
 		);
 		return () => {
+			gone = true;
 			stopClock();
 			stopQueue?.();
 			stopWatch();
@@ -75,6 +82,28 @@
 		}
 		if (changed) localTasks = next;
 		if (localCheckedIn && data.checkedIn) localCheckedIn = false;
+	});
+
+	// A REFUSED WRITE GIVES BACK WHAT THE SERVER SAYS. The overlay above only
+	// retires when the server agrees, and a refused op never will, so a "Done"
+	// the server turned down used to hide that task on this phone for good while
+	// it stayed open for the rest of the team. The failure banner says why.
+	$effect(() => {
+		const failed = queue.failed;
+		untrack(() => {
+			let next = localTasks;
+			let changed = false;
+			for (const record of failed) {
+				const op = record.op as { kind: string; taskId?: string };
+				if (op.kind === 'attendance' && localCheckedIn) localCheckedIn = false;
+				if (op.taskId && next[op.taskId]) {
+					if (!changed) next = { ...next };
+					delete next[op.taskId];
+					changed = true;
+				}
+			}
+			if (changed) localTasks = next;
+		});
 	});
 
 	let checkedIn = $derived(data.checkedIn || localCheckedIn);

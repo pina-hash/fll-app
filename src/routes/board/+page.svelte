@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
-	import { invalidate } from '$app/navigation';
 	import { safeInvalidateAll } from '$lib/student/refresh';
 	import { formatClock, phaseClock } from '$lib/console/clock';
 	import { watchTables } from '$lib/console/live.svelte';
@@ -40,8 +39,12 @@
 			pin = '';
 			return;
 		}
-		await invalidate('supabase:auth');
-		await safeInvalidateAll();
+		// A FULL RELOAD, NOT A REFETCH. The write queue, the realtime watch and
+		// the wake lock are all set up once, when the page mounts, and only if a
+		// board is signed in. Refetching after sign-in brought the board up with
+		// none of them: every "Done" tap did nothing and the screen could sleep
+		// until somebody reloaded it by hand.
+		location.reload();
 	}
 
 	// --- the board itself ----------------------------------------------------
@@ -103,8 +106,17 @@
 	onMount(() => {
 		if (!queue) return;
 		let stop: (() => void) | null = null;
-		void queue.start().then((s) => (stop = s));
-		return () => stop?.();
+		let gone = false;
+		// `gone`: if the page is left before IndexedDB opens, stop the queue the
+		// moment it starts, or its timer replays beside the next page's queue.
+		void queue.start().then((s) => {
+			if (gone) s();
+			else stop = s;
+		});
+		return () => {
+			gone = true;
+			stop?.();
+		};
 	});
 
 	let phase = $derived(data.meeting?.phase ?? null);
@@ -225,6 +237,19 @@
 			{/each}
 		</section>
 
+		{#if queue && queue.failed.length > 0}
+			<!-- A refused "Done" used to read as "Saved". It says so now. -->
+			<section class="bd__failed" role="alert">
+				<h2>Something did not save</h2>
+				{#each queue.failed as f (f.id)}
+					<p class="bd__failedrow">
+						<span>{f.failure ?? 'It did not save.'}</span>
+						<button class="btn btn--ghost" type="button" onclick={() => queue.dismiss(f.id)}>OK</button>
+					</p>
+				{/each}
+			</section>
+		{/if}
+
 		<footer class="bd__foot">
 			<span class="bd__net" data-state={queue?.connection ?? 'online'}>
 				{queue?.connection === 'offline' ? 'No wifi' : 'Saved'}{#if (queue?.pendingCount ?? 0) > 0}
@@ -236,6 +261,25 @@
 {/if}
 
 <style>
+	.bd__failed {
+		margin: 0 var(--space-4) var(--space-3);
+		padding: var(--space-3) var(--space-4);
+		border: 1px solid var(--danger-text);
+		border-radius: var(--radius-control);
+		background: var(--surface-1);
+	}
+	.bd__failed h2 {
+		margin: 0 0 var(--space-2);
+		font-size: var(--fs-body);
+		color: var(--danger-text);
+	}
+	.bd__failedrow {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-3);
+		margin: 0;
+	}
 	/* --- the one-time sign-in --------------------------------------------- */
 	.open {
 		min-height: 100dvh;

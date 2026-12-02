@@ -176,11 +176,6 @@
 		margin: 0 auto;
 		padding: var(--space-4);
 	}
-	.unused {
-		display: inline-block;
-		margin-bottom: var(--space-3);
-		color: var(--link);
-	}
 	h1 {
 		margin: var(--space-1) 0 var(--space-3);
 	}

@@ -1,3 +1,4 @@
+import { seasonToday } from '$lib/console/clock';
 import type { PageServerLoad } from './$types';
 
 /**
@@ -22,8 +23,8 @@ export const load: PageServerLoad = async ({ locals: { supabase } }) => {
 			.from('meetings')
 			.select('id, meeting_date, kind, started_at, ended_at')
 			.is('cancelled_at', null)
-			.order('meeting_date', { ascending: false })
-			.limit(20),
+			.order('meeting_date', { ascending: true })
+			.limit(400),
 		supabase
 			.from('tasks')
 			.select(
@@ -55,9 +56,23 @@ export const load: PageServerLoad = async ({ locals: { supabase } }) => {
 			: Promise.resolve(null)
 	]);
 
+	/**
+	 * THE PICKER IS A WINDOW AROUND TODAY, THE LABELS ARE THE WHOLE SEASON.
+	 * It used to load the 20 LATEST-dated meetings, which once the season
+	 * generator had run were all months away, so today's session could not be
+	 * picked and a task filed under last week's read "a cancelled meeting".
+	 */
+	const meetings = meetingsRes.data ?? [];
+	const today = seasonToday(Date.now());
+	const from = shiftDays(today, -14);
+	const to = shiftDays(today, 42);
+	const pickable = meetings.filter((m) => m.meeting_date >= from && m.meeting_date <= to);
+
 	return {
 		teams: teamsRes.data ?? [],
-		meetings: meetingsRes.data ?? [],
+		meetings,
+		pickable,
+		today,
 		tasks: tasksRes.data ?? [],
 		students: studentsRes.data ?? [],
 		evidence: evidenceRes?.data ?? [],
@@ -65,3 +80,9 @@ export const load: PageServerLoad = async ({ locals: { supabase } }) => {
 		loadError: teamsRes.error?.message ?? tasksRes.error?.message ?? null
 	};
 };
+
+/** `YYYY-MM-DD` plus whole days, on the calendar (no clock, so no DST edge). */
+function shiftDays(ymd: string, days: number): string {
+	const [y, m, d] = ymd.split('-').map(Number);
+	return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}

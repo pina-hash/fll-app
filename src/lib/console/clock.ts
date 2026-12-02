@@ -108,13 +108,46 @@ export function formatTime(iso: string | null): string {
 	return Number.isFinite(t) ? TIME_FORMAT.format(t) : '';
 }
 
-export function formatDay(iso: string | null): string {
-	if (!iso) return '';
-	// A bare `2026-09-11` parses as UTC midnight, which is the previous evening
-	// in Los Angeles, so a date-only string is read as a local date.
+const LONG_DATE_FORMAT = new Intl.DateTimeFormat('en-US', {
+	weekday: 'long',
+	month: 'long',
+	day: 'numeric',
+	timeZone: SEASON_TZ
+});
+
+const SHORT_DATE_FORMAT = new Intl.DateTimeFormat('en-US', {
+	month: 'short',
+	day: 'numeric',
+	timeZone: SEASON_TZ
+});
+
+/**
+ * An instant from a timestamp or a bare date. A bare `2026-09-11` parses as UTC
+ * midnight, which is the previous evening in Los Angeles, so a date-only string
+ * is read as noon UTC, which is the same calendar day in the season's zone.
+ */
+function instant(iso: string | null): number {
+	if (!iso) return NaN;
 	const value = /^\d{4}-\d{2}-\d{2}$/.test(iso) ? `${iso}T12:00:00Z` : iso;
-	const t = Date.parse(value);
+	return Date.parse(value);
+}
+
+/** `Fri, Sep 11` in the season's timezone. */
+export function formatDay(iso: string | null): string {
+	const t = instant(iso);
 	return Number.isFinite(t) ? DATE_FORMAT.format(t) : '';
+}
+
+/** `Friday, September 11` in the season's timezone. */
+export function formatLongDay(iso: string | null): string {
+	const t = instant(iso);
+	return Number.isFinite(t) ? LONG_DATE_FORMAT.format(t) : '';
+}
+
+/** `Sep 11` in the season's timezone. */
+export function formatShortDate(iso: string | null): string {
+	const t = instant(iso);
+	return Number.isFinite(t) ? SHORT_DATE_FORMAT.format(t) : '';
 }
 
 /** Today in the season's timezone, as `YYYY-MM-DD`, for a date input default. */

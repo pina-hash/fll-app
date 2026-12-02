@@ -28,6 +28,7 @@
 				<a
 					class="mc__team"
 					class:mc__team--on={t.id === data.team.id}
+					aria-current={t.id === data.team.id ? 'page' : undefined}
 					data-accent={t.accent}
 					href="/app/codegen/{t.id}"
 				>

@@ -343,6 +343,7 @@
 			<button
 				class="nb__tab"
 				class:nb__tab--on={tab === s.id}
+				aria-pressed={tab === s.id}
 				type="button"
 				onclick={() => {
 					tab = s.id;
@@ -355,6 +356,7 @@
 		<button
 			class="nb__tab"
 			class:nb__tab--on={tab === 'sessions'}
+			aria-pressed={tab === 'sessions'}
 			type="button"
 			onclick={() => {
 				tab = 'sessions';
@@ -609,6 +611,7 @@
 						<button
 							class="nb__outcomebtn"
 							class:nb__outcomebtn--on={composer.outcome === value}
+							aria-pressed={composer.outcome === value}
 							data-outcome={value}
 							type="button"
 							onclick={() => {

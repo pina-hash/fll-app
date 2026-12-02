@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { invalidateAll } from '$app/navigation';
+	import { untrack } from 'svelte';
 	import { formatDay, formatTime } from '$lib/console/clock';
 	import {
 		ROLE_LABEL,
@@ -79,10 +80,14 @@
 	let evidenceRequired = $state(false);
 	let targets = $state<string[]>([]);
 
-	// Default to every team: the common case is one plan for all four.
+	// Default to every team: the common case is one plan for all four. ONCE:
+	// re-seeding whenever the list went empty made "Clear all" (and unticking
+	// the last team) snap all four back on.
+	let seeded = false;
 	$effect(() => {
-		if (targets.length === 0 && data.teams.length > 0) {
-			targets = data.teams.map((t) => t.id);
+		if (!seeded && data.teams.length > 0) {
+			seeded = true;
+			untrack(() => (targets = data.teams.map((t) => t.id)));
 		}
 	});
 
@@ -418,8 +423,10 @@
 					<span>Meeting</span>
 					<select class="input" bind:value={meetingId}>
 						<option value="">Not tied to a meeting</option>
-						{#each data.meetings as m (m.id)}
-							<option value={m.id}>{formatDay(m.meeting_date)} · {m.kind}</option>
+						{#each data.pickable as m (m.id)}
+							<option value={m.id}
+								>{formatDay(m.meeting_date)} · {m.kind}{m.meeting_date === data.today ? ' (today)' : ''}</option
+							>
 						{/each}
 					</select>
 				</label>

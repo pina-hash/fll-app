@@ -14,6 +14,7 @@
 	 * full of parents.
 	 */
 	import { ROLE_LABEL, type TeamRole } from '$lib/console/types';
+	import { formatLongDay, formatShortDate, formatTime } from '$lib/console/clock';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
@@ -21,29 +22,28 @@
 	let view = $derived(data.view);
 	let child = $derived(`${view.student.first_name} ${view.student.last_initial}.`);
 
-	let nextMeeting = $derived(
-		view.upcoming_meetings.find((m) => !m.ended_at) ?? view.upcoming_meetings[0] ?? null
-	);
+	// A session that already ended today is not "next", and is not listed
+	// under "After that" either (it used to appear twice there).
+	let ahead = $derived(view.upcoming_meetings.filter((m) => !m.ended_at));
+	let nextMeeting = $derived(ahead[0] ?? null);
 
 	function roleLabel(role: string): string {
 		return ROLE_LABEL[role as TeamRole] ?? role.replace(/_/g, ' ');
 	}
 
-	function dayLabel(iso: string): string {
-		if (!iso) return '';
-		const d = new Date(iso);
-		return d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
-	}
-	function shortDay(iso: string): string {
-		if (!iso) return '';
-		return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-	}
+	/**
+	 * EVERY DATE AND TIME HERE IS IN THE SEASON'S TIMEZONE, NOT THE READER'S.
+	 * This page is rendered on the server, which runs in UTC, so the browser's
+	 * own `toLocale*` gave a 4:30 PM session as 12:30 AM the next day in the
+	 * HTML, and a bare attendance date (`2026-09-11`) as the day before.
+	 */
+	const dayLabel = formatLongDay;
+	const shortDay = formatShortDate;
 	function timeRange(startIso: string, endIso: string): string {
 		if (!startIso) return '';
-		const opts: Intl.DateTimeFormatOptions = { hour: 'numeric', minute: '2-digit' };
-		const start = new Date(startIso).toLocaleTimeString(undefined, opts);
+		const start = formatTime(startIso);
 		if (!endIso) return start;
-		return `${start} to ${new Date(endIso).toLocaleTimeString(undefined, opts)}`;
+		return `${start} to ${formatTime(endIso)}`;
 	}
 </script>
 
@@ -75,10 +75,10 @@
 		{#if nextMeeting}
 			<p class="pv__next">{dayLabel(nextMeeting.planned_start_at)}</p>
 			<p class="pv__time">{timeRange(nextMeeting.planned_start_at, nextMeeting.planned_end_at)}</p>
-			{#if view.upcoming_meetings.length > 1}
+			{#if ahead.length > 1}
 				<h3>After that</h3>
 				<ul class="plain">
-					{#each view.upcoming_meetings.slice(1) as meeting (meeting.id)}
+					{#each ahead.slice(1) as meeting (meeting.id)}
 						<li>
 							{dayLabel(meeting.planned_start_at)} · {timeRange(
 								meeting.planned_start_at,
@@ -147,7 +147,7 @@
 	<section class="card">
 		<h2>The team</h2>
 		<ul class="chips">
-			{#each view.roster as person (person.first_name + person.last_initial)}
+			{#each view.roster as person, i (i)}
 				<li class="chip" class:chip--mine={person.is_mine}>
 					{person.first_name} {person.last_initial}.
 				</li>

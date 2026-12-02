@@ -26,6 +26,7 @@
 	import { ROLE_LABEL, type BoardMeeting, type TeamAccent } from '$lib/console/types';
 	import { STUCK_REASONS, type MyRole, type StudentTask } from './types';
 	import type { ConnectionState } from './queue.svelte';
+	import { sheet } from './sheet';
 
 	interface Props {
 		team: { name: string; accent: TeamAccent | null; joinCode: string };
@@ -335,12 +336,14 @@
 	type="file"
 	accept="image/*"
 	capture="environment"
+	tabindex="-1"
+	aria-hidden="true"
 	bind:this={fileInput}
 	onchange={pickFile}
 />
 
 {#if evidenceFor}
-	<div class="sheet" role="dialog" aria-label="Add a photo">
+	<div class="sheet" role="dialog" aria-modal="true" aria-label="Add a photo" use:sheet={() => (evidenceFor = null)}>
 		<div class="sheet__panel" data-accent={team.accent}>
 			<h2>Photo for: {evidenceFor.title}</h2>
 			{#if chosen}
@@ -362,7 +365,13 @@
 {/if}
 
 {#if stuckOpen}
-	<div class="sheet" role="dialog" aria-label="Tell a mentor you are stuck">
+	<div
+		class="sheet"
+		role="dialog"
+		aria-modal="true"
+		aria-label="Tell a mentor you are stuck"
+		use:sheet={() => (stuckOpen = false)}
+	>
 		<div class="sheet__panel" data-accent={team.accent}>
 			<h2>What is going on?</h2>
 			<p class="muted">Tap one. Your mentor will come over.</p>

@@ -16,8 +16,17 @@
 
 	onMount(() => {
 		let stop: (() => void) | null = null;
-		void queue.start().then((s) => (stop = s));
-		return () => stop?.();
+		let gone = false;
+		// `gone`: if the page is left before IndexedDB opens, stop the queue the
+		// moment it starts, or its timer replays beside the next page's queue.
+		void queue.start().then((s) => {
+			if (gone) s();
+			else stop = s;
+		});
+		return () => {
+			gone = true;
+			stop?.();
+		};
 	});
 
 	/**

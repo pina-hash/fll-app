@@ -8,6 +8,7 @@
 	 * Notebook.svelte) and would otherwise not show the page that just
 	 * returned.
 	 */
+	import { SEASON_TZ } from '$lib/console/clock';
 	import { NOTEBOOK_SECTIONS } from '$lib/content/notebook';
 	import NotebookPage from '$lib/notebook/NotebookPage.svelte';
 	import { safeInvalidateAll } from '$lib/student/refresh';
@@ -39,7 +40,10 @@
 			month: 'short',
 			day: 'numeric',
 			hour: 'numeric',
-			minute: '2-digit'
+			minute: '2-digit',
+			// The season's clock, not the laptop's: one left on Eastern time
+			// showed every deletion three hours late.
+			timeZone: SEASON_TZ
 		});
 	}
 
@@ -72,6 +76,7 @@
 				<a
 					class="mnb__team"
 					class:mnb__team--on={t.id === data.team.id}
+					aria-current={t.id === data.team.id ? 'page' : undefined}
 					data-accent={t.accent}
 					href="/app/notebook/{t.id}"
 				>

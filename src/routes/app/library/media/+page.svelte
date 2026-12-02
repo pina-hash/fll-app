@@ -35,6 +35,7 @@
 			type="button"
 			class="chip"
 			class:chip--on={activeTopics.has(topic.key)}
+			aria-pressed={activeTopics.has(topic.key)}
 			onclick={() => toggle(topic.key)}
 		>
 			{topic.label}

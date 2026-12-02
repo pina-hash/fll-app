@@ -83,7 +83,11 @@
 	let openBlockers = $derived(data.blockers.filter((b) => !b.resolved_at));
 	// Oldest open first (that is the triage order), then the cleared ones with
 	// the most recently cleared at the top.
-	let clearedBlockers = $derived([...data.blockers.filter((b) => b.resolved_at)].reverse());
+	let clearedBlockers = $derived(
+		data.blockers
+			.filter((b) => b.resolved_at)
+			.sort((a, b) => (b.resolved_at ?? '').localeCompare(a.resolved_at ?? ''))
+	);
 	let blockersShown = $derived(showResolved ? [...openBlockers, ...clearedBlockers] : openBlockers);
 
 	function startEditBlocker(blocker: BlockerRow) {
