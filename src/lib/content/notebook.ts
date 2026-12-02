@@ -173,6 +173,19 @@ export const NOTEBOOK_SECTIONS: NotebookSectionDef[] = [
 	}
 ];
 
+/**
+ * Is this entry a free note in its section? Either it was written as one (no
+ * prompt key), or its prompt key is not one this section asks any more. The
+ * second half matters: a prompt renamed or removed from this file used to
+ * hide every answer filed under it, on screen and in the printed notebook the
+ * judges read. Those answers now show as free notes instead.
+ */
+export function isFreeNoteKey(section: NotebookSectionId, promptKey: string): boolean {
+	if (promptKey === '') return true;
+	const def = NOTEBOOK_SECTIONS.find((s) => s.id === section);
+	return !def || !def.prompts.some((p) => p.key === promptKey);
+}
+
 export function sectionDef(id: NotebookSectionId): NotebookSectionDef {
 	return NOTEBOOK_SECTIONS.find((s) => s.id === id) ?? NOTEBOOK_SECTIONS[0];
 }

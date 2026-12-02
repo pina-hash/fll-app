@@ -43,6 +43,7 @@ const PURE = [
 	'tests/auth-redirects.test.ts',
 	'tests/load-problem.test.ts',
 	'tests/match-rules.test.ts',
+	'tests/notebook-free-notes.test.ts',
 	'tests/phase-order.test.ts',
 	'tests/season-dates.test.ts',
 	'tests/no-dashes.test.ts',

@@ -205,7 +205,9 @@
 		];
 		onLog?.({
 			startedAt: startedAtIso || new Date().toISOString(),
-			elapsedS: Math.round(elapsedMs / 1000),
+			// The table allows an hour; a timer left running past that would
+			// otherwise lose the run, its note and its score for good.
+			elapsedS: Math.min(3600, Math.round(elapsedMs / 1000)),
 			note: note.trim(),
 			launches,
 			lines: lines.map((l) => ({

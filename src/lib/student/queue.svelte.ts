@@ -356,7 +356,7 @@ export class WriteQueue {
 			if (upload.error) {
 				const status = (upload.error as { statusCode?: string }).statusCode;
 				// Storage speaks HTTP, not SQLSTATE. A 4xx is the server deciding.
-				if (status && /^4\d\d$/.test(status)) return { message: upload.error.message };
+				if (status && /^4\d\d$/.test(status)) return { message: 'The photo was not accepted. Try a smaller picture, or ask a mentor.' };
 				return 'transient';
 			}
 			const { error } = await sb.from('evidence').insert({

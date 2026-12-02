@@ -31,11 +31,31 @@ export function isDuplicate(error: { code?: string | null } | null): boolean {
 	return error?.code === DUPLICATE;
 }
 
+/**
+ * WHAT A CHILD READS WHEN THE SERVER SAYS NO.
+ *
+ * Every refusal this schema raises on purpose is `raise exception '...'`, which
+ * arrives as P0001 with a sentence written for a person ("That phase has
+ * already run."), so that one is shown as it is. Everything else is the
+ * database's own text ("new row violates row-level security policy for table
+ * tasks"), which names tables and means nothing to a nine-year-old, so it is
+ * replaced by a plain sentence for its kind.
+ */
+export function refusalMessage(error: { code?: string | null; message?: string } | null): string {
+	const code = error?.code ?? '';
+	if (code === 'P0001' && error?.message) return error.message;
+	if (code === '42501') return 'You are not allowed to change that. Ask a mentor.';
+	if (code === '23503') return 'Something this needs was removed. Ask a mentor.';
+	if (code.startsWith('PGRST')) return 'This page is out of date. Reload it, then try again.';
+	if (code.startsWith('23') || code.startsWith('22')) return 'That did not fit the rules for it. Ask a mentor.';
+	return 'The server turned this down. Ask a mentor.';
+}
+
 export function classifyPostgrest(
 	error: { code?: string | null; message?: string } | null
 ): ApplyResult {
 	if (!error) return 'done';
 	if (isDuplicate(error)) return 'done';
-	if (isPermanent(error)) return { message: error.message ?? 'The server refused this.' };
+	if (isPermanent(error)) return { message: refusalMessage(error) };
 	return 'transient';
 }

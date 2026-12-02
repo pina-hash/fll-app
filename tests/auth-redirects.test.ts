@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { safeNext } from '../src/lib/auth/safe-next';
-import { classifyPostgrest, isPermanent } from '../src/lib/student/postgrest';
+import { classifyPostgrest, isPermanent, refusalMessage } from '../src/lib/student/postgrest';
 
 describe('safeNext: where sign-in may send somebody', () => {
 	test('keeps same-origin paths, with their query', () => {
@@ -37,7 +37,9 @@ describe('PostgREST errors in the write queue', () => {
 		expect(isPermanent({ code: 'PGRST204' })).toBe(true);
 		expect(isPermanent({ code: 'PGRST202' })).toBe(true);
 		expect(isPermanent({ code: 'PGRST100' })).toBe(true);
-		expect(classifyPostgrest({ code: 'PGRST204', message: 'no column' })).toEqual({ message: 'no column' });
+		expect(classifyPostgrest({ code: 'PGRST204', message: 'no column' })).toEqual({
+			message: 'This page is out of date. Reload it, then try again.'
+		});
 	});
 
 	test('connection and expired-session errors stay transient', () => {
@@ -78,5 +80,28 @@ describe('fetchPrincipal: an outage is not "no access"', async () => {
 	test('a clean "nobody" is still null (the positive control for the line above)', async () => {
 		const c = client([{ data: null, error: null }]);
 		expect(await fetchPrincipal(c, noWait)).toBeNull();
+	});
+});
+
+describe('what a child reads when the server says no', () => {
+	test("this schema's own refusals (P0001) are shown as written", () => {
+		expect(refusalMessage({ code: 'P0001', message: 'That phase has already run.' })).toBe(
+			'That phase has already run.'
+		);
+	});
+
+	test("the database's own text never reaches the screen", () => {
+		const raw = [
+			{ code: '42501', message: 'new row violates row-level security policy for table "tasks"' },
+			{ code: '23503', message: 'insert or update on table "evidence" violates foreign key constraint' },
+			{ code: '23514', message: 'new row for relation "match_runs" violates check constraint' },
+			{ code: 'PGRST204', message: "Could not find the 'x' column of 'tasks' in the schema cache" },
+			{ code: 'XX000', message: 'internal error in relation tasks' }
+		];
+		for (const e of raw) {
+			const shown = refusalMessage(e);
+			expect(shown).not.toMatch(/relation|policy|constraint|schema|table|column/i);
+			expect(shown.length).toBeGreaterThan(10);
+		}
 	});
 });

@@ -17,7 +17,8 @@
 	import {
 		NOTEBOOK_SECTIONS,
 		OUTCOME_LABEL,
-		type NotebookSectionId
+		type NotebookSectionId,
+		isFreeNoteKey
 	} from '$lib/content/notebook';
 	import { ROLE_LABEL, type ResolvedRole } from '$lib/console/types';
 	import type { MeetingRecapModel, NotebookEntryModel, SeasonPhoto, SeasonStats } from './types';
@@ -45,7 +46,7 @@
 		return entries.filter((e) => e.section === section && e.promptKey === promptKey && e.outcome === null);
 	}
 	function freeNotes(section: NotebookSectionId): NotebookEntryModel[] {
-		return entries.filter((e) => e.section === section && e.promptKey === '' && e.outcome === null);
+		return entries.filter((e) => e.section === section && isFreeNoteKey(section, e.promptKey) && e.outcome === null);
 	}
 	function authorName(e: NotebookEntryModel): string {
 		return e.authoredByStudentId ? (studentNames[e.authoredByStudentId] ?? 'A teammate') : 'Mentor';

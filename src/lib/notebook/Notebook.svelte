@@ -21,7 +21,8 @@
 		OUTCOME_LABEL,
 		RECAP_HINT,
 		RECAP_PROMPT,
-		type NotebookSectionId
+		type NotebookSectionId,
+		isFreeNoteKey
 	} from '$lib/content/notebook';
 	import { ROLE_SHORT, type ResolvedRole } from '$lib/console/types';
 	import type { ConnectionState } from '$lib/student/queue.svelte';
@@ -166,7 +167,7 @@
 		return model.filter((e) => e.section === section && e.promptKey === promptKey && e.outcome === null);
 	}
 	function freeNotes(section: NotebookSectionId): NotebookEntryModel[] {
-		return model.filter((e) => e.section === section && e.promptKey === '' && e.outcome === null);
+		return model.filter((e) => e.section === section && isFreeNoteKey(section, e.promptKey) && e.outcome === null);
 	}
 
 	function openComposer(section: NotebookSectionId, mode: Composer['mode'], promptKey = '', entry?: NotebookEntryModel) {
