@@ -26,6 +26,7 @@
 	 */
 	import {
 		formatMatchClock,
+		matchWidePoints,
 		previewPoints,
 		MATCH_SECONDS,
 		MATCH_WARN_SECONDS,
@@ -44,6 +45,9 @@
 		note: string;
 		launches: MatchRunLaunchDraft[];
 		lines: MatchRunScoreDraft[];
+		inspectionPassed: boolean;
+		/** Null when the team did not count tokens this run. */
+		tokensLeft: number | null;
 	}
 
 	interface Props {
@@ -139,6 +143,8 @@
 	/** `${missionId}:${lineIndex}` -> how many times. Absent means not scored. */
 	let scored = $state<Record<string, number>>({});
 	let openMission = $state<string | null>(null);
+	let inspectionPassed = $state(false);
+	let tokensLeft = $state<number | null>(null);
 
 	function clearDraft() {
 		note = '';
@@ -146,6 +152,8 @@
 		extraLaunches = [];
 		scored = {};
 		openMission = null;
+		inspectionPassed = false;
+		tokensLeft = null;
 	}
 
 	const key = (missionId: string, lineIndex: number) => `${missionId}:${lineIndex}`;
@@ -154,7 +162,17 @@
 		const k = key(missionId, lineIndex);
 		const next = { ...scored };
 		if (next[k]) delete next[k];
-		else next[k] = 1;
+		else {
+			next[k] = 1;
+			// Either/or lines (M05): ticking one unticks its partner.
+			const scoring = missions.find((m) => m.id === missionId)?.scoring ?? [];
+			const group = scoring[lineIndex]?.group;
+			if (group) {
+				scoring.forEach((line, i) => {
+					if (i !== lineIndex && line.group === group) delete next[key(missionId, i)];
+				});
+			}
+		}
 		scored = next;
 	}
 
@@ -175,7 +193,7 @@
 		})
 	);
 
-	let tally = $derived(previewPoints(lines, missions));
+	let tally = $derived(previewPoints(lines, missions) + matchWidePoints(inspectionPassed, tokensLeft));
 	let scoredMissionCount = $derived(new Set(lines.map((l) => l.missionId)).size);
 
 	function missionTally(mission: MatchMission): number {
@@ -215,7 +233,9 @@
 				missionId: l.missionId,
 				lineIndex: l.lineIndex,
 				quantity: l.quantity
-			}))
+			})),
+			inspectionPassed,
+			tokensLeft
 		});
 		sheetOpen = false;
 		reset();
@@ -371,6 +391,33 @@
 			{/if}
 			<button class="btn btn--ghost" type="button" onclick={addLaunch}>Add a launch</button>
 
+			<h3>Inspection and tokens</h3>
+			<label class="check">
+				<input type="checkbox" bind:checked={inspectionPassed} />
+				<span>
+					Everything fit in one launch area, under 12 inches tall
+					<span class="line__pts">20 pts</span>
+				</span>
+			</label>
+			<fieldset class="tokens">
+				<legend>Precision tokens left at the end</legend>
+				<div class="tokens__row">
+					{#each [6, 5, 4, 3, 2, 1, 0] as n (n)}
+						<button
+							type="button"
+							class="tokens__btn"
+							aria-pressed={tokensLeft === n}
+							onclick={() => (tokensLeft = tokensLeft === n ? null : n)}>{n}</button
+						>
+					{/each}
+				</div>
+				<p class="muted small">
+					{tokensLeft === null
+						? 'Not counted this run.'
+						: `${matchWidePoints(false, tokensLeft)} pts. Tap again to leave it out.`}
+				</p>
+			</fieldset>
+
 			<h3>Missions</h3>
 			<ul class="missions">
 				{#each missions as mission (mission.id)}
@@ -402,7 +449,7 @@
 												<span class="line__pts">{line.points} pts{line.bonus ? ' bonus' : ''}</span>
 											</span>
 										</label>
-										{#if count > 0}
+										{#if count > 0 && line.each}
 											<div class="qty">
 												<button
 													class="qty__btn"
@@ -776,6 +823,45 @@
 		font-size: var(--fs-h3);
 		font-weight: var(--fw-black);
 		cursor: pointer;
+	}
+	.tokens {
+		border: none;
+		margin: var(--space-3) 0 0;
+		padding: 0;
+		display: grid;
+		gap: var(--space-2);
+	}
+	.tokens legend {
+		font-weight: var(--fw-bold);
+		margin-bottom: var(--space-2);
+	}
+	/* Four across on a phone, so every button clears the 44px floor; one row
+	   once there is room for seven. */
+	.tokens__row {
+		display: grid;
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+		gap: var(--space-2);
+	}
+	@media (min-width: 36rem) {
+		.tokens__row {
+			grid-template-columns: repeat(7, minmax(0, 1fr));
+		}
+	}
+	.tokens__btn {
+		min-height: 2.75rem;
+		border-radius: var(--radius-control);
+		border: 1px solid var(--boundary);
+		background: var(--surface-2);
+		color: var(--text-body);
+		font: inherit;
+		font-family: var(--font-mono);
+		font-weight: var(--fw-bold);
+		cursor: pointer;
+	}
+	.tokens__btn[aria-pressed='true'] {
+		background: var(--team-accent);
+		border-color: var(--team-accent);
+		color: var(--team-accent-ink);
 	}
 	.qty__n {
 		font-family: var(--font-mono);

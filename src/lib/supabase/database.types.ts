@@ -457,6 +457,7 @@ export type Database = {
           created_at: string
           elapsed_s: number | null
           id: string
+          inspection_passed: boolean
           logged_by_mentor_id: string | null
           logged_by_student_id: string | null
           note: string
@@ -464,12 +465,14 @@ export type Database = {
           started_at: string
           strategy_id: string | null
           team_id: string
+          tokens_left: number | null
           updated_at: string
         }
         Insert: {
           created_at?: string
           elapsed_s?: number | null
           id?: string
+          inspection_passed?: boolean
           logged_by_mentor_id?: string | null
           logged_by_student_id?: string | null
           note?: string
@@ -477,12 +480,14 @@ export type Database = {
           started_at?: string
           strategy_id?: string | null
           team_id: string
+          tokens_left?: number | null
           updated_at?: string
         }
         Update: {
           created_at?: string
           elapsed_s?: number | null
           id?: string
+          inspection_passed?: boolean
           logged_by_mentor_id?: string | null
           logged_by_student_id?: string | null
           note?: string
@@ -490,6 +495,7 @@ export type Database = {
           started_at?: string
           strategy_id?: string | null
           team_id?: string
+          tokens_left?: number | null
           updated_at?: string
         }
         Relationships: [

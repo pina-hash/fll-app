@@ -67,7 +67,7 @@ describe('minting seats', () => {
 		// A code is read aloud across a room and typed by a nine-year-old: no
 		// I, no O, no 0, no 1.
 		for (const { code } of result.codes) {
-			expect(code).toMatch(/^[A-HJ-NP-Z2-9]{6}$/);
+			expect(code).toMatch(/^[A-HJ-NP-Z2-9]{8}$/);
 		}
 		expect(new Set(result.codes.map((c) => c.code)).size).toBe(3);
 		// Three of the six seats are spoken for.
@@ -218,7 +218,11 @@ describe('spending a seat', () => {
 			p_grade: 6,
 			p_pin: '778899'
 		});
-		expect(unknown.error?.message).toBe('That seat code does not work. Check the card a mentor gave you.');
+		// Returned rather than raised, so the miss is written down (0027).
+		expect(unknown.error).toBeNull();
+		expect((unknown.data as { error?: string }).error).toBe(
+			'That seat code does not work. Check the card a mentor gave you.'
+		);
 
 		// The confusion that will actually happen in the room.
 		const teamCode = await anonClient().rpc('student_claim_seat', {
@@ -228,7 +232,8 @@ describe('spending a seat', () => {
 			p_grade: 6,
 			p_pin: '778899'
 		});
-		expect(teamCode.error?.message).toMatch(/that is your team code, not your seat code/i);
+		expect(teamCode.error).toBeNull();
+		expect((teamCode.data as { error?: string }).error).toMatch(/that is your team code, not your seat code/i);
 	});
 
 	test('the last seat can be spent, and there is no seventh: students and codes share one count', async () => {

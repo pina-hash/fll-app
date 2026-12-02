@@ -106,7 +106,9 @@
 		const { data: found, error } = await data.supabase.rpc('team_login_roster', { p_join_code: normalizeJoinCode(code) });
 		busy = false;
 		if (error) {
-			message = 'Could not reach the server. Check the wifi and try again.';
+			// P0001 is the database's own sentence (too many wrong codes, 0027).
+			message =
+				error.code === 'P0001' ? error.message : 'Could not reach the server. Check the wifi and try again.';
 			return;
 		}
 		if (!found) {
@@ -187,7 +189,7 @@
 		event.preventDefault();
 		message = '';
 		if (!isValidClaimCode(seatCode)) {
-			message = 'A seat code is 6 letters and numbers. Look at your card.';
+			message = 'Type every letter and number from your card.';
 			return;
 		}
 		seatCode = normalizeClaimCode(seatCode);
@@ -249,7 +251,14 @@
 
 		// An RPC that answers with nothing took nothing: no error is not proof
 		// the seat is now theirs, and the next screen would be a lie.
-		const seat = took as unknown as ClaimedSeat | null;
+		const seat = took as unknown as (ClaimedSeat & { error?: string }) | null;
+		// A wrong code comes back as a sentence rather than an error, so the
+		// database can write the miss down (0027).
+		if (seat?.error) {
+			busy = false;
+			message = seat.error;
+			return;
+		}
 		if (!seat?.email) {
 			busy = false;
 			message = 'Something went wrong taking your seat. Ask a mentor.';
@@ -438,8 +447,8 @@
 						autocomplete="off"
 						autocapitalize="characters"
 						spellcheck="false"
-						maxlength="6"
-						placeholder="GH7KPQ"
+						maxlength="8"
+						placeholder="GH7KPQ2M"
 						aria-describedby="seat-help"
 						disabled={busy}
 					/>

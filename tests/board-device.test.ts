@@ -211,6 +211,21 @@ describe('what a board device can do', () => {
 		expect(done.data).toEqual([{ id: myTaskId, status: 'done' }]);
 	});
 
+	test('it can move a task but not rewrite one (0028)', async () => {
+		const renamed = await board.from('tasks').update({ title: 'Renamed by the tablet' }).eq('id', myTaskId).select('id');
+		expect(renamed.error?.message).toMatch(/the team board can only move a task/i);
+		const redetailed = await board.from('tasks').update({ detail: 'Changed by the tablet', status: 'open' }).eq('id', myTaskId).select('id');
+		expect(redetailed.error?.message).toMatch(/the team board can only move a task/i);
+
+		const asService = await service.from('tasks').select('title, status').eq('id', myTaskId).single();
+		expect(asService.data?.title).not.toBe('Renamed by the tablet');
+
+		// The other direction: status alone still goes through.
+		const moved = await board.from('tasks').update({ status: 'open' }).eq('id', myTaskId).select('id, status');
+		expect(moved.error).toBeNull();
+		expect(moved.data).toEqual([{ id: myTaskId, status: 'open' }]);
+	});
+
 	test('it cannot close another team task, and that task is untouched', async () => {
 		const attempt = await board.from('tasks').update({ status: 'done' }).eq('id', theirTaskId).select('id');
 		expect(attempt.error).toBeNull();

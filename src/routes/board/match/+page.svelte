@@ -37,7 +37,9 @@
 			strategy_id: data.match.strategy?.id ?? null,
 			started_at: run.startedAt,
 			elapsed_s: run.elapsedS,
-			note: run.note
+			note: run.note,
+			inspection_passed: run.inspectionPassed,
+			tokens_left: run.tokensLeft
 		});
 		if (error) {
 			busy = false;

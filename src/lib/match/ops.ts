@@ -54,6 +54,9 @@ export type MatchOp =
 			note: string;
 			loggedByStudentId: string | null;
 			loggedByMentorId: string | null;
+			/** Optional so a run queued before 0029 still replays. */
+			inspectionPassed?: boolean;
+			tokensLeft?: number | null;
 			launches: MatchRunLaunchDraft[];
 			lines: MatchRunScoreDraft[];
 	  }
@@ -79,7 +82,9 @@ export async function applyMatchOp(sb: Client, op: MatchOp): Promise<ApplyResult
 				elapsed_s: op.elapsedS,
 				note: op.note,
 				logged_by_student_id: op.loggedByStudentId,
-				logged_by_mentor_id: op.loggedByMentorId
+				logged_by_mentor_id: op.loggedByMentorId,
+				inspection_passed: op.inspectionPassed ?? false,
+				tokens_left: op.tokensLeft ?? null
 			});
 			const runResult = classifyPostgrest(run.error);
 			if (runResult !== 'done') return runResult;
