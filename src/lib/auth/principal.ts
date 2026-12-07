@@ -105,9 +105,35 @@ export function parsePrincipal(raw: unknown): Principal | null {
 	return null;
 }
 
-/** Asks the database who the session is. Null on any error. */
-export async function fetchPrincipal(supabase: SupabaseClient<Database>): Promise<Principal | null> {
-	const { data, error } = await supabase.rpc('auth_whoami');
-	if (error) return null;
-	return parsePrincipal(data);
+/**
+ * The database could not be asked (a dropped connection, a 5xx). Distinct from
+ * null, which means it WAS asked and the answer is "nobody here".
+ */
+export class PrincipalUnavailable extends Error {
+	constructor(message: string) {
+		super(message);
+		this.name = 'PrincipalUnavailable';
+	}
+}
+
+/**
+ * Asks the database who the session is. Null means nobody: a deactivated
+ * account, or a shape this code does not understand. An ERROR is retried and
+ * then THROWN as `PrincipalUnavailable`, never folded into null: null sends a
+ * child to "your account is not active" with one button that signs them out,
+ * and a wifi blip is not that. Either way nothing is granted, so this still
+ * fails closed.
+ */
+export async function fetchPrincipal(
+	supabase: SupabaseClient<Database>,
+	wait: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms))
+): Promise<Principal | null> {
+	let last = '';
+	for (let attempt = 0; attempt < 3; attempt++) {
+		const { data, error } = await supabase.rpc('auth_whoami');
+		if (!error) return parsePrincipal(data);
+		last = error.message;
+		if (attempt < 2) await wait(150);
+	}
+	throw new PrincipalUnavailable(last);
 }

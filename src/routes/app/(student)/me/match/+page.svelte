@@ -4,6 +4,7 @@
 	import { WriteQueue } from '$lib/student/queue.svelte';
 	import { safeInvalidateAll } from '$lib/student/refresh';
 	import type { PageData } from './$types';
+	import LoadNotice from '$lib/student/LoadNotice.svelte';
 
 	let { data }: { data: PageData } = $props();
 
@@ -16,8 +17,17 @@
 
 	onMount(() => {
 		let stop: (() => void) | null = null;
-		void queue.start().then((s) => (stop = s));
-		return () => stop?.();
+		let gone = false;
+		// `gone`: if the page is left before IndexedDB opens, stop the queue the
+		// moment it starts, or its timer replays beside the next page's queue.
+		void queue.start().then((s) => {
+			if (gone) s();
+			else stop = s;
+		});
+		return () => {
+			gone = true;
+			stop?.();
+		};
 	});
 
 	/**
@@ -34,6 +44,20 @@
 	let justLogged = $state<
 		{ id: string; started_at: string; points: number; elapsed_s: number; note: string; lines: number; launches: number }[]
 	>([]);
+
+	// A run the server REFUSED never shows up in its list, so the overlay would
+	// keep it on screen for good. Drop it; the failure banner says why.
+	$effect(() => {
+		const refused = new Set(
+			queue.failed
+				.map((f) => f.op as { kind: string; runId?: string })
+				.filter((op) => op.kind === 'match_run_log' && op.runId)
+				.map((op) => op.runId as string)
+		);
+		if (refused.size > 0 && untrack(() => justLogged.some((r) => refused.has(r.id)))) {
+			justLogged = untrack(() => justLogged.filter((r) => !refused.has(r.id)));
+		}
+	});
 
 	$effect(() => {
 		const known = new Set(data.match.history.runs.map((r) => r.id));
@@ -111,6 +135,10 @@
 
 <svelte:head><title>{data.student.teamName} match timer</title></svelte:head>
 
+{#if data.match.loadError}
+	<div class="mt-load"><LoadNotice what="the match timer" /></div>
+{/if}
+
 <MatchTimer
 	team={{ name: data.student.teamName, accent: data.student.accent }}
 	missions={data.match.missions}
@@ -120,7 +148,15 @@
 	{bestPoints}
 	connection={queue.connection}
 	pendingCount={queue.pendingCount}
+	failed={queue.failed.map((f) => ({ id: f.id, message: f.failure ?? 'It did not save.' }))}
+	onDismissFailure={(id) => queue.dismiss(id)}
 	onLog={logRun}
 	onDeleteRun={removeRun}
 	backHref="/app/me"
 />
+
+<style>
+	.mt-load {
+		padding: 0 var(--space-3);
+	}
+</style>

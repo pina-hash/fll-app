@@ -1,5 +1,6 @@
 import { parseResolvedRoles } from '$lib/console/types';
 import { parseMeetingNow } from '$lib/student/types';
+import { loadFailed } from '$lib/student/load-problem';
 import type { PageServerLoad } from './$types';
 
 /**
@@ -18,10 +19,11 @@ import type { PageServerLoad } from './$types';
  */
 export const load: PageServerLoad = async ({ locals: { principal, supabase } }) => {
 	if (principal?.kind !== 'board') {
-		return { board: null as null, meeting: null, roles: [], roster: [], tasks: [], serverNow: null };
+		return { board: null as null, meeting: null, roles: [], roster: [], tasks: [], serverNow: null, loadFailed: false };
 	}
 
-	const { data: nowRaw } = await supabase.rpc('meeting_current');
+	const nowRes = await supabase.rpc('meeting_current');
+	const nowRaw = nowRes.data;
 	const now = parseMeetingNow(nowRaw);
 	const meetingId = now?.meeting?.id ?? null;
 
@@ -54,6 +56,7 @@ export const load: PageServerLoad = async ({ locals: { principal, supabase } }) 
 		meeting: now?.meeting ?? null,
 		roles: parseResolvedRoles(rolesRes.data),
 		roster: (rosterRes.data ?? []).map((s) => ({ ...s, present: present.has(s.id) })),
-		tasks: tasksRes.data ?? []
+		tasks: tasksRes.data ?? [],
+		loadFailed: loadFailed(nowRes, rolesRes, rosterRes, tasksRes, attendanceRes)
 	};
 };

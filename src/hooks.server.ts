@@ -1,9 +1,9 @@
 import { createServerClient } from '@supabase/ssr';
-import { type Handle, type HandleServerError, redirect } from '@sveltejs/kit';
+import { type Handle, type HandleServerError, error, redirect } from '@sveltejs/kit';
 import { sequence } from '@sveltejs/kit/hooks';
 import { PUBLIC_SUPABASE_URL, PUBLIC_SUPABASE_ANON_KEY } from '$env/static/public';
 import type { Database } from '$lib/supabase/database.types';
-import { fetchPrincipal } from '$lib/auth/principal';
+import { PrincipalUnavailable, fetchPrincipal } from '$lib/auth/principal';
 import { rememberDeviceTeam } from '$lib/auth/device-team';
 
 /**
@@ -52,7 +52,14 @@ const authedPrefixes = ['/app'];
 
 const authGuard: Handle = async ({ event, resolve }) => {
 	event.locals.claims = await resolveClaims(event.locals.supabase);
-	event.locals.principal = event.locals.claims ? await fetchPrincipal(event.locals.supabase) : null;
+	let unavailable = false;
+	try {
+		event.locals.principal = event.locals.claims ? await fetchPrincipal(event.locals.supabase) : null;
+	} catch (e) {
+		if (!(e instanceof PrincipalUnavailable)) throw e;
+		event.locals.principal = null;
+		unavailable = true;
+	}
 
 	/**
 	 * THE DEVICE REMEMBERS ITS TEAM, AND IT LEARNS IT HERE RATHER THAN ON THE
@@ -81,7 +88,10 @@ const authGuard: Handle = async ({ event, resolve }) => {
 	if (pathname === '/app/library/volunteer') redirect(308, '/volunteer');
 	const needsAuth = authedPrefixes.some((p) => pathname === p || pathname.startsWith(p + '/'));
 	if (needsAuth) {
-		if (!event.locals.claims) redirect(303, `/login?next=${encodeURIComponent(pathname)}`);
+		if (!event.locals.claims) redirect(303, `/login?next=${encodeURIComponent(pathname + event.url.search)}`);
+		// The database did not answer: say so, keep the session, let a reload
+		// retry. Not "your account is not active", which it may well be.
+		if (unavailable) error(503, 'The app could not reach its database. Wait a moment and reload.');
 		// Signed in to Auth but nobody here: a deactivated mentor or student.
 		if (!event.locals.principal) redirect(303, '/auth/error?reason=no-access');
 	}

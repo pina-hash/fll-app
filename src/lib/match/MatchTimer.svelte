@@ -36,6 +36,7 @@
 	import type { RunHistoryRow } from './types';
 	import type { TeamAccent } from '$lib/console/types';
 	import type { ConnectionState } from '$lib/student/queue.svelte';
+	import { formatShortDate, formatTime } from '$lib/console/clock';
 
 	export interface LoggedRun {
 		startedAt: string;
@@ -55,6 +56,9 @@
 		bestPoints?: number;
 		connection?: ConnectionState;
 		pendingCount?: number;
+		/** Runs the server refused, with why, so "Saving" is never a lie. */
+		failed?: { id: string; message: string }[];
+		onDismissFailure?: (id: string) => void;
 		/** False for a viewer who may look but not write (nobody, today: kept honest anyway). */
 		canLog?: boolean;
 		onLog?: (run: LoggedRun) => void;
@@ -71,6 +75,8 @@
 		bestPoints = 0,
 		connection = 'online',
 		pendingCount = 0,
+		failed = [],
+		onDismissFailure,
 		canLog = true,
 		onLog,
 		onDeleteRun,
@@ -199,7 +205,9 @@
 		];
 		onLog?.({
 			startedAt: startedAtIso || new Date().toISOString(),
-			elapsedS: Math.round(elapsedMs / 1000),
+			// The table allows an hour; a timer left running past that would
+			// otherwise lose the run, its note and its score for good.
+			elapsedS: Math.min(3600, Math.round(elapsedMs / 1000)),
 			note: note.trim(),
 			launches,
 			lines: lines.map((l) => ({
@@ -238,13 +246,10 @@
 		};
 	});
 
-	function dateLabel(iso: string): string {
-		const d = new Date(iso);
-		return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-	}
-	function timeLabel(iso: string): string {
-		return new Date(iso).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
-	}
+	// The season's clock, not the device's or the server's: this list is first
+	// drawn on a UTC server, which put a 4:30 PM run at 12:30 AM the next day.
+	const dateLabel = formatShortDate;
+	const timeLabel = formatTime;
 </script>
 
 <div class="mt" data-accent={team.accent}>
@@ -259,6 +264,18 @@
 			</span>
 		{/if}
 	</header>
+
+	{#if failed.length > 0}
+		<section class="mt__failed" role="alert">
+			<h2>A run did not save</h2>
+			{#each failed as f (f.id)}
+				<p class="mt__failedrow">
+					<span>{f.message}</span>
+					<button class="btn btn--ghost" type="button" onclick={() => onDismissFailure?.(f.id)}>OK</button>
+				</p>
+			{/each}
+		</section>
+	{/if}
 
 	<section class="clock" class:clock--warn={warning} class:clock--over={overrun} aria-live="off">
 		<p class="clock__label">{phase === 'ready' ? 'Match' : overrun ? 'Over time' : 'Time left'}</p>
@@ -483,6 +500,24 @@
 </div>
 
 <style>
+	.mt__failed {
+		padding: var(--space-3) var(--space-4);
+		border: 1px solid var(--danger-text);
+		border-radius: var(--radius-control);
+		background: var(--surface-1);
+	}
+	.mt__failed h2 {
+		margin: 0 0 var(--space-2);
+		font-size: var(--fs-body);
+		color: var(--danger-text);
+	}
+	.mt__failedrow {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-3);
+		margin: 0;
+	}
 	.mt {
 		min-height: 100dvh;
 		display: flex;

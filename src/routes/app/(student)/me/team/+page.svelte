@@ -6,6 +6,7 @@
 	import AccentPicker from '$lib/team/AccentPicker.svelte';
 	import TeamName from '$lib/team/TeamName.svelte';
 	import type { PageData } from './$types';
+	import LoadNotice from '$lib/student/LoadNotice.svelte';
 
 	let { data }: { data: PageData } = $props();
 
@@ -71,6 +72,7 @@
 			<TeamName name={data.student.teamName} shortName={data.team?.short_name} layout="inline" />
 		</span>
 	</header>
+	{#if data.loadFailed}<LoadNotice what="your team page" />{/if}
 
 	{#if data.team}
 		<section class="tt__card">

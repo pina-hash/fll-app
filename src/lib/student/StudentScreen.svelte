@@ -26,6 +26,8 @@
 	import { ROLE_LABEL, type BoardMeeting, type TeamAccent } from '$lib/console/types';
 	import { STUCK_REASONS, type MyRole, type StudentTask } from './types';
 	import type { ConnectionState } from './queue.svelte';
+	import { sheet } from './sheet';
+	import LoadNotice from './LoadNotice.svelte';
 
 	interface Props {
 		team: { name: string; accent: TeamAccent | null; joinCode: string };
@@ -39,6 +41,8 @@
 		connection: ConnectionState;
 		pendingCount: number;
 		failed?: { id: string; message: string }[];
+		/** Part of this screen did not load; say so instead of looking empty. */
+		loadFailed?: boolean;
 		busy?: string;
 		onCheckIn?: () => void;
 		onClaim?: (taskId: string) => void;
@@ -66,6 +70,7 @@
 		connection,
 		pendingCount,
 		failed = [],
+		loadFailed = false,
 		busy = '',
 		onCheckIn,
 		onClaim,
@@ -150,6 +155,8 @@
 			{connectionCopy[connection]}{#if pendingCount > 0}&nbsp;{pendingCount}{/if}
 		</span>
 	</header>
+
+	{#if loadFailed}<LoadNotice what="your screen" />{/if}
 
 	{#if failed.length > 0}
 		<section class="sr__failed" role="alert">
@@ -335,12 +342,14 @@
 	type="file"
 	accept="image/*"
 	capture="environment"
+	tabindex="-1"
+	aria-hidden="true"
 	bind:this={fileInput}
 	onchange={pickFile}
 />
 
 {#if evidenceFor}
-	<div class="sheet" role="dialog" aria-label="Add a photo">
+	<div class="sheet" role="dialog" aria-modal="true" aria-label="Add a photo" use:sheet={() => (evidenceFor = null)}>
 		<div class="sheet__panel" data-accent={team.accent}>
 			<h2>Photo for: {evidenceFor.title}</h2>
 			{#if chosen}
@@ -362,7 +371,13 @@
 {/if}
 
 {#if stuckOpen}
-	<div class="sheet" role="dialog" aria-label="Tell a mentor you are stuck">
+	<div
+		class="sheet"
+		role="dialog"
+		aria-modal="true"
+		aria-label="Tell a mentor you are stuck"
+		use:sheet={() => (stuckOpen = false)}
+	>
 		<div class="sheet__panel" data-accent={team.accent}>
 			<h2>What is going on?</h2>
 			<p class="muted">Tap one. Your mentor will come over.</p>

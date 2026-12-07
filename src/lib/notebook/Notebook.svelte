@@ -21,7 +21,8 @@
 		OUTCOME_LABEL,
 		RECAP_HINT,
 		RECAP_PROMPT,
-		type NotebookSectionId
+		type NotebookSectionId,
+		isFreeNoteKey
 	} from '$lib/content/notebook';
 	import { ROLE_SHORT, type ResolvedRole } from '$lib/console/types';
 	import type { ConnectionState } from '$lib/student/queue.svelte';
@@ -166,7 +167,7 @@
 		return model.filter((e) => e.section === section && e.promptKey === promptKey && e.outcome === null);
 	}
 	function freeNotes(section: NotebookSectionId): NotebookEntryModel[] {
-		return model.filter((e) => e.section === section && e.promptKey === '' && e.outcome === null);
+		return model.filter((e) => e.section === section && isFreeNoteKey(section, e.promptKey) && e.outcome === null);
 	}
 
 	function openComposer(section: NotebookSectionId, mode: Composer['mode'], promptKey = '', entry?: NotebookEntryModel) {
@@ -343,6 +344,7 @@
 			<button
 				class="nb__tab"
 				class:nb__tab--on={tab === s.id}
+				aria-pressed={tab === s.id}
 				type="button"
 				onclick={() => {
 					tab = s.id;
@@ -355,6 +357,7 @@
 		<button
 			class="nb__tab"
 			class:nb__tab--on={tab === 'sessions'}
+			aria-pressed={tab === 'sessions'}
 			type="button"
 			onclick={() => {
 				tab = 'sessions';
@@ -609,6 +612,7 @@
 						<button
 							class="nb__outcomebtn"
 							class:nb__outcomebtn--on={composer.outcome === value}
+							aria-pressed={composer.outcome === value}
 							data-outcome={value}
 							type="button"
 							onclick={() => {

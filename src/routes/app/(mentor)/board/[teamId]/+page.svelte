@@ -3,6 +3,7 @@
 	import { formatSince } from '$lib/console/clock';
 	import { ROLE_LABEL, type TaskStatus } from '$lib/console/types';
 	import type { PageData } from './$types';
+	import LoadNotice from '$lib/student/LoadNotice.svelte';
 
 	let { data }: { data: PageData } = $props();
 
@@ -83,7 +84,11 @@
 	let openBlockers = $derived(data.blockers.filter((b) => !b.resolved_at));
 	// Oldest open first (that is the triage order), then the cleared ones with
 	// the most recently cleared at the top.
-	let clearedBlockers = $derived([...data.blockers.filter((b) => b.resolved_at)].reverse());
+	let clearedBlockers = $derived(
+		data.blockers
+			.filter((b) => b.resolved_at)
+			.sort((a, b) => (b.resolved_at ?? '').localeCompare(a.resolved_at ?? ''))
+	);
 	let blockersShown = $derived(showResolved ? [...openBlockers, ...clearedBlockers] : openBlockers);
 
 	function startEditBlocker(blocker: BlockerRow) {
@@ -282,6 +287,7 @@
 			{#if data.card}· {data.card.present_count} of {data.card.roster_size} here{/if}
 		</p>
 	</header>
+	{#if data.loadFailed}<LoadNotice what="this team" />{/if}
 
 	{#if message}
 		<p class="error" role="alert">{message}</p>

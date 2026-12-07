@@ -1,3 +1,4 @@
+import { seasonToday } from '$lib/console/clock';
 import type { PageServerLoad } from './$types';
 
 /**
@@ -44,10 +45,19 @@ export const load: PageServerLoad = async ({ url, locals: { supabase } }) => {
 	const meetings = meetingsRes.data ?? [];
 	const asked = url.searchParams.get('meeting');
 	const live = meetings.find((m) => m.started_at && !m.ended_at && !m.cancelled_at) ?? null;
+	// With nothing live, the NEXT session: the earliest one from today on that
+	// has not ended. The list is newest first, so a plain `find` here picked the
+	// last session of the season, and on a Friday in December the page opened
+	// on May with Start pointed at it.
+	const today = seasonToday(Date.now());
+	const next =
+		meetings
+			.filter((m) => !m.ended_at && !m.cancelled_at && m.meeting_date >= today)
+			.at(-1) ?? null;
 	const selected =
 		(asked ? meetings.find((m) => m.id === asked) : null) ??
 		live ??
-		meetings.find((m) => !m.ended_at && !m.cancelled_at) ??
+		next ??
 		meetings.find((m) => !m.cancelled_at) ??
 		null;
 

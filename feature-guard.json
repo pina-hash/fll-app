@@ -1,0 +1,8 @@
+{
+	"about": "What tools/feature-guard.mjs treats as user-facing. A removal needs docs/feature-removals/<slug>.md.",
+	"roots": ["src", "static"],
+	"extensions": [".svelte", ".html"],
+	"exclude": ["^src/routes/dev/", "/dev/", "\\.test\\."],
+	"routes": "sveltekit",
+	"approvals": "docs/feature-removals"
+}

@@ -4,6 +4,7 @@ import {
 	forgetDeviceTeam,
 	rememberedJoinCode
 } from '$lib/auth/device-team';
+import { safeNext } from '$lib/auth/safe-next';
 import type { Actions, PageServerLoad } from './$types';
 
 /**
@@ -47,15 +48,16 @@ export const actions = {
 	 * also means the escape works with no JavaScript at all, which is the one
 	 * thing on this screen that has to work when everything else has not loaded.
 	 */
-	forget: async ({ cookies, url }) => {
+	forget: async ({ cookies, request }) => {
 		forgetDeviceTeam(cookies);
-		const next = url.searchParams.get('next');
-		redirect(303, next ? `/login?next=${encodeURIComponent(safeNext(next))}` : '/login');
+		// From the form, not the URL: `action="?/forget"` replaces the whole
+		// query string, so the page's own `next` never reached this action.
+		const next = (await request.formData()).get('next');
+		redirect(
+			303,
+			typeof next === 'string' && next && next !== '/app'
+				? `/login?next=${encodeURIComponent(safeNext(next))}`
+				: '/login'
+		);
 	}
 } satisfies Actions;
-
-/** Only same-origin paths; never an absolute URL somebody pasted into the query. */
-function safeNext(raw: string | null): string {
-	if (!raw || !raw.startsWith('/') || raw.startsWith('//')) return '/app';
-	return raw;
-}

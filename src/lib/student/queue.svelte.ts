@@ -123,6 +123,12 @@ export class WriteQueue {
 	#ownerId: string;
 	#db: IDBDatabase | null = null;
 	#seq = 0;
+	/**
+	 * Settles once `start()` has opened the database and read it. A tap that
+	 * lands before then (a cold load, no wifi, "I'm here" pressed at once) used
+	 * to be written nowhere and then overwritten by the load; it now waits.
+	 */
+	#opening: Promise<void> | null = null;
 	#flushing = false;
 	#timer: ReturnType<typeof setInterval> | null = null;
 	#stopped = false;
@@ -140,8 +146,12 @@ export class WriteQueue {
 
 	async start(): Promise<() => void> {
 		this.#stopped = false;
-		this.#db = await openDb();
-		await this.#load();
+		const opening = (async () => {
+			this.#db = await openDb();
+			await this.#load();
+		})();
+		this.#opening = opening.catch(() => {});
+		await opening;
 		this.ready = true;
 		this.connection = navigator.onLine === false ? 'offline' : 'online';
 
@@ -175,8 +185,11 @@ export class WriteQueue {
 			t.objectStore(OPS).getAll() as IDBRequest<QueueRecord[]>
 		);
 		const mine = all.filter((r) => r.ownerId === this.#ownerId).sort((a, b) => a.seq - b.seq);
-		this.#seq = all.reduce((max, r) => Math.max(max, r.seq), 0);
-		this.pending = mine.filter((r) => !r.failure);
+		this.#seq = Math.max(this.#seq, all.reduce((max, r) => Math.max(max, r.seq), 0));
+		// Merge, never replace: anything already queued in memory stays queued.
+		const onDisk = new Set(mine.map((r) => r.id));
+		const memoryOnly = this.pending.filter((r) => !onDisk.has(r.id));
+		this.pending = [...mine.filter((r) => !r.failure), ...memoryOnly];
 		this.failed = mine.filter((r) => Boolean(r.failure));
 	}
 
@@ -188,6 +201,7 @@ export class WriteQueue {
 	 * before it can name its storage path.
 	 */
 	async enqueue(op: QueuedOp, blob?: Blob, forcedId?: string): Promise<string> {
+		if (this.#opening) await this.#opening;
 		const id = forcedId ?? crypto.randomUUID();
 		const record: QueueRecord = {
 			id,
@@ -342,7 +356,7 @@ export class WriteQueue {
 			if (upload.error) {
 				const status = (upload.error as { statusCode?: string }).statusCode;
 				// Storage speaks HTTP, not SQLSTATE. A 4xx is the server deciding.
-				if (status && /^4\d\d$/.test(status)) return { message: upload.error.message };
+				if (status && /^4\d\d$/.test(status)) return { message: 'The photo was not accepted. Try a smaller picture, or ask a mentor.' };
 				return 'transient';
 			}
 			const { error } = await sb.from('evidence').insert({

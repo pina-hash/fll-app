@@ -15,6 +15,7 @@
 	import { WriteQueue } from '$lib/student/queue.svelte';
 	import Notebook from './Notebook.svelte';
 	import type { NotebookData } from './data';
+	import LoadNotice from '$lib/student/LoadNotice.svelte';
 
 	interface Props {
 		supabase: SupabaseClient<Database>;
@@ -46,6 +47,8 @@
 		};
 	});
 </script>
+
+{#if data.loadFailed}<LoadNotice what="the notebook" />{/if}
 
 <Notebook
 	{team}

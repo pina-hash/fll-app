@@ -12,6 +12,7 @@
 // somebody who is allowed to see it.
 
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { closePhaseGaps } from '../src/lib/console/phase-order';
 import {
 	cleanupRun,
 	closeDb,
@@ -254,6 +255,52 @@ describe('reordering phases without tripping the unique ordinal', () => {
 		expect(Math.min(...ordinals)).toBeGreaterThanOrEqual(1);
 		expect(Math.max(...ordinals)).toBeLessThan(1000);
 
+		await mentor.client.rpc('meeting_end', { p_meeting_id: meetingId });
+	}, 120_000);
+
+	test('deleting a middle phase blocks its neighbours until the gap is closed, then they swap', async () => {
+		const meetingId = await liveMeeting();
+		const phases = await phaseList(meetingId);
+		const movable = phases.filter((p) => p.started_at === null);
+		expect(movable.length).toBeGreaterThanOrEqual(3);
+		const [above, middle, below] = movable;
+
+		const del = await mentor.client.from('meeting_phases').delete().eq('id', middle.id).select('id');
+		expect(del.data?.length).toBe(1);
+
+		// THE DEFECT, reproduced: with the hole there, the lower one cannot move up.
+		const blocked = await mentor.client.rpc('meeting_phase_reorder', { p_phase_id: below.id, p_direction: -1 });
+		expect(expectPostgrestError(blocked).message).toMatch(/already first/i);
+
+		// The console's fix, as the mentor, through the real grant and policy.
+		const closed = await closePhaseGaps(
+			async (id, ordinal) => {
+				const res = await mentor.client.from('meeting_phases').update({ ordinal }).eq('id', id).select('id');
+				return { data: res.data, error: res.error };
+			},
+			await phaseList(meetingId)
+		);
+		expect(closed.error).toBeNull();
+		expect(closed.moved).toBeGreaterThanOrEqual(1);
+		const compact = (await phaseList(meetingId)).map((p) => p.ordinal);
+		expect(compact).toEqual(compact.map((_, i) => i + 1));
+
+		const swapped = await mentor.client.rpc('meeting_phase_reorder', { p_phase_id: below.id, p_direction: -1 });
+		expect(swapped.error).toBeNull();
+		const after = new Map((await phaseList(meetingId)).map((p) => [p.id, p.ordinal]));
+		expect(after.get(below.id)).toBeLessThan(after.get(above.id)!);
+
+		await mentor.client.rpc('meeting_end', { p_meeting_id: meetingId });
+	}, 120_000);
+
+	test('a student cannot renumber phases (the gap close is a mentor write)', async () => {
+		const meetingId = await liveMeeting();
+		const [first] = await phaseList(meetingId);
+		const studentClient = await signIn(student.email, student.pin);
+		const res = await studentClient.from('meeting_phases').update({ ordinal: 99 }).eq('id', first.id).select('id');
+		expect(res.data ?? []).toEqual([]);
+		const [{ ordinal }] = await sql<{ ordinal: number }[]>`select ordinal from public.meeting_phases where id = ${first.id}`;
+		expect(ordinal).toBe(first.ordinal);
 		await mentor.client.rpc('meeting_end', { p_meeting_id: meetingId });
 	}, 120_000);
 

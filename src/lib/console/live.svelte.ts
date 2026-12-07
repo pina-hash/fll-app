@@ -42,6 +42,8 @@ export class BoardFeed {
 	#timer: ReturnType<typeof setInterval> | null = null;
 	#debounce: ReturnType<typeof setTimeout> | null = null;
 	#inFlight = false;
+	/** A change arrived while a fetch was out: fetch once more when it lands. */
+	#again = false;
 	#stopped = false;
 
 	constructor(
@@ -120,13 +122,30 @@ export class BoardFeed {
 
 	/** Pulls a whole new snapshot. Safe to call as often as you like. */
 	async refetch(): Promise<void> {
-		if (this.#stopped || this.#inFlight) return;
+		if (this.#stopped) return;
+		// Queued, not dropped: a change that lands while a slow fetch is out
+		// would otherwise leave the board stale until some unrelated event.
+		if (this.#inFlight) {
+			this.#again = true;
+			return;
+		}
 		this.#inFlight = true;
+		try {
+			await this.#fetchOnce();
+		} finally {
+			this.#inFlight = false;
+		}
+		if (this.#again && !this.#stopped) {
+			this.#again = false;
+			await this.refetch();
+		}
+	}
+
+	async #fetchOnce(): Promise<void> {
 		const at = Date.now();
 		const { data, error } = await this.#supabase.rpc('board_live_summary', {
 			p_meeting_id: this.#meetingId ?? undefined
 		});
-		this.#inFlight = false;
 		if (this.#stopped) return;
 		if (error) {
 			this.error = error.message;

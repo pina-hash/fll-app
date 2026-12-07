@@ -25,9 +25,18 @@
 	let accentBusy = $state(false);
 	let accentMessage = $state('');
 
-	// Re-seed the form when the rail switches team.
+	/**
+	 * Re-seed the form when the rail switches team, AND ONLY THEN. Keyed on the
+	 * id: every realtime refetch (a child spending a seat card) hands over a new
+	 * `data.team` object, and depending on the whole object closed the row a
+	 * mentor was editing and threw away what they had typed.
+	 */
+	let seededFor = untrack(() => data.team.id);
 	$effect(() => {
-		const t = data.team;
+		const id = data.team.id;
+		if (id === seededFor) return;
+		seededFor = id;
+		const t = untrack(() => data.team);
 		name = t.name;
 		number = t.fll_team_number ? String(t.fll_team_number) : '';
 		shortName = t.short_name ?? '';
@@ -36,6 +45,10 @@
 		confirmArchive = false;
 		editing = null;
 		moving = null;
+		// Another team's fresh PINs, or an armed "turn the board off", must not
+		// carry over to this team's page.
+		justAdded = [];
+		confirmBoardOff = false;
 	});
 
 	/**
@@ -629,7 +642,12 @@
 							class="input"
 							disabled={busy === `role:${role}:primary`}
 							value={holderOf(role, 'primary')}
-							onchange={(e) => setRole(role, 'primary', e.currentTarget.value)}
+							onchange={async (e) => {
+								const select = e.currentTarget;
+								// A refusal leaves nothing to re-render, so put the
+								// holder the database actually has back in the box.
+								if (!(await setRole(role, 'primary', select.value))) select.value = holderOf(role, 'primary');
+							}}
 						>
 							<option value="">Nobody</option>
 							{#each activeStudents as s (s.id)}
@@ -643,7 +661,12 @@
 							class="input"
 							disabled={busy === `role:${role}:second`}
 							value={holderOf(role, 'second')}
-							onchange={(e) => setRole(role, 'second', e.currentTarget.value)}
+							onchange={async (e) => {
+								const select = e.currentTarget;
+								// A refusal leaves nothing to re-render, so put the
+								// holder the database actually has back in the box.
+								if (!(await setRole(role, 'second', select.value))) select.value = holderOf(role, 'second');
+							}}
 						>
 							<option value="">Nobody</option>
 							{#each activeStudents as s (s.id)}

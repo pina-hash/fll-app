@@ -394,6 +394,7 @@
 			-->
 			{#if remembered}
 				<form method="post" action="?/forget" class="login__escape">
+					<input type="hidden" name="next" value={data.next} />
 					<button class="btn btn--ghost login__wide" type="submit">Not my team</button>
 				</form>
 			{:else}

@@ -1,4 +1,5 @@
 import { redirect } from '@sveltejs/kit';
+import { safeNext } from '$lib/auth/safe-next';
 import type { RequestHandler } from './$types';
 
 /**
@@ -17,17 +18,17 @@ export const GET: RequestHandler = async ({ url, locals: { supabase } }) => {
 	if (url.searchParams.has('error')) {
 		const description = (url.searchParams.get('error_description') ?? '').toLowerCase();
 		const rejected = description.includes('database error') || description.includes('boscotech');
-		redirect(303, `/login?reason=${rejected ? 'rejected' : 'failed'}`);
+		redirect(303, `/login?reason=${rejected ? 'rejected' : 'failed'}${nextQuery(next)}`);
 	}
 
 	if (code) {
 		const { error } = await supabase.auth.exchangeCodeForSession(code);
 		if (!error) redirect(303, next);
 	}
-	redirect(303, '/login?reason=failed');
+	redirect(303, `/login?reason=failed${nextQuery(next)}`);
 };
 
-function safeNext(raw: string | null): string {
-	if (!raw || !raw.startsWith('/') || raw.startsWith('//')) return '/app';
-	return raw;
+/** Keep the deep link through a failed attempt, so trying again still lands there. */
+function nextQuery(next: string): string {
+	return next === '/app' ? '' : `&next=${encodeURIComponent(next)}`;
 }
