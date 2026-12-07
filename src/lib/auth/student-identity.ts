@@ -22,7 +22,8 @@ const SLUG_RE = /^[a-z0-9]{1,48}$/;
 // Built from the alphabet itself rather than written out a second time: a
 // claim code has no shape of its own, it borrows this one. See the block
 // comment on normalizeClaimCode for why that is not the same as being one.
-const CLAIM_CODE_RE = new RegExp(`^[${JOIN_CODE_ALPHABET}]{6}$`);
+// Six symbols on cards printed before 0027, eight on every card since.
+const CLAIM_CODE_RE = new RegExp(`^[${JOIN_CODE_ALPHABET}]{6}([${JOIN_CODE_ALPHABET}]{2})?$`);
 
 /** Upper-cases and trims what the student typed. Does not validate. */
 export function normalizeJoinCode(raw: string): string {
@@ -64,7 +65,7 @@ export function normalizeClaimCode(raw: string): string {
 	return raw.trim().toUpperCase();
 }
 
-/** True for exactly six symbols of the shared alphabet (after normalizing). */
+/** True for six or eight symbols of the shared alphabet (after normalizing). */
 export function isValidClaimCode(raw: string): boolean {
 	return CLAIM_CODE_RE.test(normalizeClaimCode(raw));
 }

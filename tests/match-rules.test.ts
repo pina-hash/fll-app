@@ -16,11 +16,12 @@ import {
 	MATCH_SECONDS,
 	MATCH_WARN_SECONDS,
 	formatMatchClock,
+	matchWidePoints,
 	parseScoring,
 	previewPoints,
 	type MatchMission
 } from '../src/lib/match/rules';
-
+// M01 and M02 from 0011's seed, as 0029 left them (M02's seed line is per item).
 // M01 and M02, verbatim from 0011's seed.
 const MISSIONS: MatchMission[] = [
 	{
@@ -38,7 +39,7 @@ const MISSIONS: MatchMission[] = [
 		code: 'M02',
 		name: 'Exploding Seeds',
 		pointsLabel: '10 each seed',
-		scoring: [{ label: 'Each seed off the stalk', points: 10 }]
+		scoring: [{ label: 'Each seed off the stalk', points: 10, each: true }]
 	}
 ];
 
@@ -133,5 +134,41 @@ describe('reading missions.scoring back out of jsonb', () => {
 		expect(parseScoring([{ label: 'Half a rule', points: 'lots' }])).toEqual([
 			{ label: 'Half a rule', points: 0, bonus: false }
 		]);
+	});
+});
+
+describe('0029: per-item lines, either/or groups, inspection and tokens', () => {
+	const mission: MatchMission = {
+		id: 'm',
+		code: 'MX',
+		name: 'Fixture mission',
+		pointsLabel: '',
+		scoring: [
+			{ label: 'Once', points: 30 },
+			{ label: 'Each', points: 10, each: true }
+		]
+	};
+
+	test('a one-time line counts once whatever the quantity; a per-item line multiplies', () => {
+		expect(previewPoints([{ missionId: 'm', lineIndex: 0, quantity: 5 }], [mission])).toBe(30);
+		expect(previewPoints([{ missionId: 'm', lineIndex: 1, quantity: 3 }], [mission])).toBe(30);
+	});
+
+	test('parseScoring keeps each and group, and drops anything else', () => {
+		const lines = parseScoring([
+			{ label: 'A', points: 10, group: 'extent' },
+			{ label: 'B', points: 5, each: true, junk: 1 }
+		]);
+		expect(lines).toEqual([
+			{ label: 'A', points: 10, bonus: false, group: 'extent' },
+			{ label: 'B', points: 5, bonus: false, each: true }
+		]);
+	});
+
+	test('inspection is 20, tokens follow the table, and not recorded is nothing', () => {
+		expect(matchWidePoints(false, null)).toBe(0);
+		expect(matchWidePoints(true, null)).toBe(20);
+		expect([6, 5, 4, 3, 2, 1, 0].map((n) => matchWidePoints(false, n))).toEqual([50, 50, 35, 25, 15, 10, 0]);
+		expect(matchWidePoints(true, 6)).toBe(70);
 	});
 });

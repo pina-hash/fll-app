@@ -32,6 +32,8 @@ afterAll(async () => {
 });
 
 const TABLES = [
+	// 0027: wrong codes at the two anon doors. No client grant at all.
+	'anon_code_failures',
 	'attendance',
 	'blockers',
 	// 0024's two: the robot the emitter bakes into a .llsp3, and what that

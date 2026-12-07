@@ -51,7 +51,10 @@ export const sql = postgres(LOCAL.dbUrl, { max: 4, onnotice: () => {} });
 export const RUN = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
 const clientOptions = {
-	auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
+	auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+	// One caller per run at the anon code doors (0027 counts wrong codes per
+	// caller), so a run never inherits the last run's misses.
+	global: { headers: { 'cf-connecting-ip': `test-${RUN}` } }
 } as const;
 
 /** A client with no session at all: what the login screen has before sign-in. */

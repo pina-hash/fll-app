@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
 	import MatchTimer, { type LoggedRun } from '$lib/match/MatchTimer.svelte';
+	import { matchWidePoints } from '$lib/match/rules';
 	import { WriteQueue } from '$lib/student/queue.svelte';
 	import { safeInvalidateAll } from '$lib/student/refresh';
 	import type { PageData } from './$types';
@@ -93,8 +94,8 @@
 		const points = run.lines.reduce((total, line) => {
 			const mission = data.match.missions.find((m) => m.id === line.missionId);
 			const scoring = mission?.scoring[line.lineIndex];
-			return total + (scoring ? scoring.points * line.quantity : 0);
-		}, 0);
+			return total + (scoring ? scoring.points * (scoring.each ? line.quantity : 1) : 0);
+		}, matchWidePoints(run.inspectionPassed, run.tokensLeft));
 		justLogged = [
 			{
 				id: runId,
@@ -119,6 +120,8 @@
 				note: run.note,
 				loggedByStudentId: data.student.studentId,
 				loggedByMentorId: null,
+				inspectionPassed: run.inspectionPassed,
+				tokensLeft: run.tokensLeft,
 				launches: run.launches,
 				lines: run.lines
 			},

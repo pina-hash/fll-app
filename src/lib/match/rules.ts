@@ -25,6 +25,8 @@
  * reads the server's number, never this one.
  */
 
+import { MATCH_BASICS } from '$lib/content/missions';
+
 /** An FLL match: 2 minutes 30 seconds. */
 export const MATCH_SECONDS = 150;
 
@@ -36,6 +38,10 @@ export interface MissionLine {
 	label: string;
 	points: number;
 	bonus?: boolean;
+	/** Counted per item (seeds, fragments). Every other line is scored once (0029). */
+	each?: boolean;
+	/** Lines sharing a group are either/or within their mission, like M05 (0029). */
+	group?: string;
 }
 
 /** A mission as the mat screen needs it: the numbers, joined to its prose elsewhere. */
@@ -78,7 +84,7 @@ export function previewPoints(lines: ScoredLine[], missions: MatchMission[]): nu
 		const mission = byId.get(line.missionId);
 		const scoring = mission?.scoring?.[line.lineIndex];
 		if (!scoring) continue;
-		total += scoring.points * Math.max(1, line.quantity);
+		total += scoring.points * (scoring.each ? Math.max(1, line.quantity) : 1);
 	}
 	return total;
 }
@@ -93,7 +99,23 @@ export function parseScoring(raw: unknown): MissionLine[] {
 			const label = typeof row.label === 'string' ? row.label : '';
 			const points = typeof row.points === 'number' && Number.isFinite(row.points) ? row.points : 0;
 			if (!label) return null;
-			return { label, points, bonus: row.bonus === true };
+			const line: MissionLine = { label, points, bonus: row.bonus === true };
+			if (row.each === true) line.each = true;
+			if (typeof row.group === 'string' && row.group) line.group = row.group;
+			return line;
 		})
 		.filter((line): line is MissionLine => line !== null);
+}
+
+/**
+ * EQUIPMENT INSPECTION AND PRECISION TOKENS, priced from MATCH_BASICS, the
+ * same rows the library shows. The database prices them in
+ * `_match_wide_points` (0029); tests/match-runs.test.ts holds the two equal.
+ * `tokensLeft` null means the run did not record tokens, and scores nothing.
+ */
+export function matchWidePoints(inspectionPassed: boolean, tokensLeft: number | null): number {
+	const inspection = inspectionPassed ? (MATCH_BASICS[0].scoring[0]?.points ?? 0) : 0;
+	if (tokensLeft === null || tokensLeft < 1) return inspection;
+	const row = MATCH_BASICS[1].scoring.find((l) => l.label.startsWith(`${tokensLeft} token`));
+	return inspection + (row?.points ?? 0);
 }

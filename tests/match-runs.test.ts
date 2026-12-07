@@ -13,6 +13,7 @@
 // three screens each accumulate their own way.
 
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { matchWidePoints } from '../src/lib/match/rules';
 import {
 	cleanupRun,
 	closeDb,
@@ -379,6 +380,105 @@ describe('the team boundary', () => {
 		const rivalRows = await boardClient.from('match_runs').select('id').eq('team_id', rivalTeam.teamId);
 		expect(rivalRows.data).toEqual([]);
 	}, 60_000);
+});
+
+describe('the rulebook\'s scoring rules (0029)', () => {
+	async function missionId(code: string): Promise<string> {
+		const [{ id }] = await sql<{ id: string }[]>`select id from public.missions where code = ${code}`;
+		return id;
+	}
+
+	test('a one-time line cannot be counted twice; a per-item line can', async () => {
+		const runId = await logRun(studentClient, team.teamId, []);
+		const once = await studentClient.from('match_run_scores').insert({
+			id: crypto.randomUUID(), run_id: runId, team_id: team.teamId, mission_id: m01, line_index: 0, quantity: 2
+		});
+		expect(once.error?.message).toMatch(/once, not 2 times/);
+		const each = await studentClient.from('match_run_scores').insert({
+			id: crypto.randomUUID(), run_id: runId, team_id: team.teamId, mission_id: m02, line_index: 0, quantity: 4
+		});
+		expect(each.error).toBeNull();
+		expect(await pointsOf(runId)).toBe(40);
+	});
+
+	test('M05 scores partly OR completely extended, not both', async () => {
+		const m05 = await missionId('M05');
+		const runId = await logRun(studentClient, team.teamId, [{ missionId: m05, lineIndex: 1 }]);
+		expect(await pointsOf(runId)).toBe(20);
+		const both = await studentClient.from('match_run_scores').insert({
+			id: crypto.randomUUID(), run_id: runId, team_id: team.teamId, mission_id: m05, line_index: 0, quantity: 1
+		});
+		expect(both.error?.message).toMatch(/one of those lines, not both/);
+		expect(await pointsOf(runId)).toBe(20);
+	});
+
+	test('inspection and tokens count, and a correction re-totals', async () => {
+		const runId = crypto.randomUUID();
+		const { error } = await studentClient.from('match_runs').insert({
+			id: runId, team_id: team.teamId, started_at: new Date().toISOString(), elapsed_s: 150, note: '',
+			inspection_passed: true, tokens_left: 4
+		});
+		expect(error).toBeNull();
+		expect(await pointsOf(runId)).toBe(20 + 35);
+		await studentClient.from('match_run_scores').insert({
+			id: crypto.randomUUID(), run_id: runId, team_id: team.teamId, mission_id: m01, line_index: 0, quantity: 1
+		});
+		expect(await pointsOf(runId)).toBe(20 + 35 + 20);
+		const fixed = await studentClient.from('match_runs').update({ tokens_left: 6 }).eq('id', runId).select('id');
+		expect(fixed.data).toHaveLength(1);
+		expect(await pointsOf(runId)).toBe(20 + 50 + 20);
+	});
+
+	test('a run with nothing recorded scores no inspection or tokens', async () => {
+		const runId = await logRun(studentClient, team.teamId, []);
+		expect(await pointsOf(runId)).toBe(0);
+	});
+
+	test('the database prices inspection and tokens exactly as the screen does', async () => {
+		for (const inspection of [false, true]) {
+			for (const tokens of [null, 0, 1, 2, 3, 4, 5, 6]) {
+				const [{ p }] = await sql<{ p: number }[]>`
+					select public._match_wide_points(${inspection}, ${tokens}::smallint) as p`;
+				expect(p, `inspection ${inspection}, tokens ${tokens}`).toBe(matchWidePoints(inspection, tokens));
+			}
+		}
+	});
+});
+
+describe('a run names its own logger (0028)', () => {
+	async function insertAs(client: Client, by: { student?: string | null; mentor?: string | null }) {
+		return client.from('match_runs').insert({
+			id: crypto.randomUUID(),
+			team_id: team.teamId,
+			started_at: new Date().toISOString(),
+			elapsed_s: 150,
+			note: '',
+			logged_by_student_id: by.student ?? null,
+			logged_by_mentor_id: by.mentor ?? null
+		});
+	}
+
+	test('a student may log as themselves', async () => {
+		const { error } = await insertAs(studentClient, { student: student.studentId });
+		expect(error).toBeNull();
+	});
+
+	test('a student may not log as a teammate, or as a mentor', async () => {
+		const teammate = await createStudent(mentor.client, team, 'Mate', 'Q');
+		const asMate = await insertAs(studentClient, { student: teammate.studentId });
+		expect(asMate.error?.code).toBe('42501');
+		const asMentor = await insertAs(studentClient, { mentor: mentor.mentorId });
+		expect(asMentor.error?.code).toBe('42501');
+	});
+
+	test('a mentor may log as themselves but not as a student', async () => {
+		expect((await insertAs(mentor.client, { mentor: mentor.mentorId })).error).toBeNull();
+		expect((await insertAs(mentor.client, { student: student.studentId })).error?.code).toBe('42501');
+	});
+
+	test('the board may not name a person', async () => {
+		expect((await insertAs(boardClient, { student: student.studentId })).error?.code).toBe('42501');
+	});
 });
 
 describe('what a run records about the launches', () => {

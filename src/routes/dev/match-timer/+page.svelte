@@ -47,7 +47,7 @@
 		code: string,
 		name: string,
 		pointsLabel: string,
-		scoring: { label: string; points: number; bonus?: boolean }[]
+		scoring: { label: string; points: number; bonus?: boolean; each?: boolean; group?: string }[]
 	): MatchMission => ({ id, code, name, pointsLabel, scoring });
 
 	const MISSIONS: MatchMission[] = [
@@ -55,7 +55,7 @@
 			{ label: 'Drone is off the mat', points: 20 },
 			{ label: 'Bonus: LiDAR map flipped AND scan marker in the survey area', points: 10, bonus: true }
 		]),
-		M('fx-m02', 'M02', 'Exploding Seeds', '10 each seed', [{ label: 'Each seed off the stalk', points: 10 }]),
+		M('fx-m02', 'M02', 'Exploding Seeds', '10 each seed', [{ label: 'Each seed off the stalk', points: 10, each: true }]),
 		M('fx-m03', 'M03', 'Flip the Rock', '20 + 10 bonus', [
 			{ label: 'Research flag is down', points: 20 },
 			{ label: 'Bonus: rock returned to the start area', points: 10, bonus: true }
@@ -65,8 +65,8 @@
 			{ label: 'Bonus: second leaf removed AND katydid still in its original position', points: 20, bonus: true }
 		]),
 		M('fx-m05', 'M05', 'Reaching Roots', '10 or 20', [
-			{ label: 'Plant root partially extended', points: 10 },
-			{ label: 'Plant root completely extended', points: 20 }
+			{ label: 'Plant root partially extended', points: 10, group: 'extent' },
+			{ label: 'Plant root completely extended', points: 20, group: 'extent' }
 		]),
 		M('fx-m08', 'M08', 'Tangled', '30', [{ label: 'Vine touching the mat', points: 30 }]),
 		M('fx-m09', 'M09', 'Research Platform', '10 + 10 + 10', [
