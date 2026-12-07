@@ -206,6 +206,7 @@ list.**
 ## Verification standard
 
 - **The full suite once, at the end** (`npm test`). During development run only the files the change touches, and `npm run test:pure` is the subset that needs no stack at all -- useful on a machine with no Docker, and never a substitute for the full run.
+- **Never remove a feature without Mr. Pina's say** (2026-12-07). A button, link, option, label or page that leaves a screen fails `npm test` (`tools/feature-guard.mjs`, `tests/feature-guard.test.ts`) until it is put back or recorded in `docs/feature-removals/` with his own words or the control that replaces it.
 - **Assert both directions on any visibility or gating claim.** An empty result from a denied read is indistinguishable from an empty table: the same row is shown to exist through the service role in the same test.
 - **Mutate in the PERMISSIVE direction to prove a boundary test bites.** `using (true)` reproduces the real leak; a policy commented out fails closed and reddens nothing. Restore the file byte-identically (md5) and re-verify green. The cross-team proof was mutated this way when it shipped (HISTORY: 0007).
 - **A CLAIM ABOUT WHAT A SCREEN LOOKS LIKE IS MEASURED ON EVERY SCREEN, NOT
