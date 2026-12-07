@@ -102,7 +102,7 @@ export function controlsIn(text, file) {
 	const s = text.replace(/<style[\s\S]*?<\/style>/g, '').replace(/<!--[\s\S]*?-->/g, '');
 	if (/\.(cs)$/.test(file)) {
 		// WinForms and WPF: Text = "Open", Content="Open", new Button { Text = "..." }
-		for (const m of s.matchAll(/\b(?:Text|Content|Header|ToolTipText)\s*=\s*\$?@?"([^"\\]{3,80})"/g)) {
+		for (const m of s.matchAll(/\b(?:Text|Content|Header|ToolTipText|Title|Label|Caption|ButtonText)\s*=\s*\$?@?"([^"\\]{3,80})"/g)) {
 			const t = norm(m[1]);
 			if (keep(t)) out.add(`control:${t}`);
 		}
@@ -122,6 +122,8 @@ export function controlsIn(text, file) {
 			if (keep(a)) out.add(`control:${a}`);
 		}
 	}
+	// Windows built in JS strings (the Armory window): data-action names each control.
+	for (const m of s.matchAll(/data-action=["']([A-Za-z][\w-]{2,})["']/g)) out.add(`action:${m[1]}`);
 	return out;
 }
 
@@ -203,7 +205,7 @@ export function loadApprovals(root, cfg) {
 }
 
 /** @param {string} s */
-const keyOf = (s) => (/^(control|page):/.test(s) ? s.replace(/^(control:)(.*)$/, (_, /** @type {string} */ p, /** @type {string} */ t) => p + norm(t)) : `control:${norm(s)}`);
+const keyOf = (s) => (/^(control|page|action):/.test(s) ? s.replace(/^(control:)(.*)$/, (_, /** @type {string} */ p, /** @type {string} */ t) => p + norm(t)) : `control:${norm(s)}`);
 
 /** @param {string} item */
 function words(item) {
