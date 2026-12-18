@@ -19,6 +19,15 @@ export interface RobotConfig {
 
 export interface Calibration { white: number; black: number; }
 
+/**
+ * The My Blocks take distance in INCHES (Mr. Pina, 2026-12-18: "change the FLL
+ * too to inches"). The robot is still described in millimetres; this is the one
+ * place the two meet, as motor degrees per inch of travel.
+ */
+export function degreesPerInch(c: RobotConfig): number {
+  return (25.4 * 360 * c.gearRatio) / (Math.PI * c.wheelDiameterMm);
+}
+
 /** T5: distance in motor degrees, computed here and emitted as a literal. */
 export function mmToDegrees(mm: number, c: RobotConfig): number {
   return Math.round((mm / (Math.PI * c.wheelDiameterMm)) * 360 * c.gearRatio);
@@ -219,8 +228,8 @@ export function buildToolkit(b: Builder, c: RobotConfig, cal: Calibration): Tool
     b.chain(turnTo.define, [s0, rt, loop, stop]);
   }
 
-  // ---- DRIVE (mm) AT (speed) HEADING (heading).  T4 T5 T9 T12.
-  const drive = defineMyBlock(b, "DRIVE %s MM AT %s SPEED HEADING %s", ["mm", "speed", "heading"], 40, nextY(420));
+  // ---- DRIVE (inches) AT (speed) HEADING (heading).  T4 T5 T9 T12.
+  const drive = defineMyBlock(b, "DRIVE %s IN AT %s SPEED HEADING %s", ["inches", "speed", "heading"], 40, nextY(420));
   {
     const zeroL = b.add("flippermoremotor_motorSetDegreeCounted", {
       inputs: { PORT: [1, b.selector("flippermoremotor_multiple-port-selector", c.leftMotor)], VALUE: n(0) },
@@ -229,10 +238,10 @@ export function buildToolkit(b: Builder, c: RobotConfig, cal: Calibration): Tool
       inputs: { PORT: [1, b.selector("flippermoremotor_multiple-port-selector", c.rightMotor)], VALUE: n(0) },
     });
     const rt = b.add("flippersensors_resetTimer");
-    // T5: mm -> degrees, evaluated here, emitted as arithmetic on the parameter
-    const perMm = 360 * c.gearRatio / (Math.PI * c.wheelDiameterMm);
+    // T5: inches -> degrees, evaluated here, emitted as arithmetic on the parameter
+    const perIn = degreesPerInch(c);
     const tgt = b.varSet("target", rep(
-      b.op("operator_multiply", { NUM1: rep(b.arg("mm")), NUM2: n(Number(perMm.toFixed(4))) }), ""));
+      b.op("operator_multiply", { NUM1: rep(b.arg("inches")), NUM2: n(Number(perIn.toFixed(4))) }), ""));
 
     const body: string[] = [];
     body.push(b.varSet("err", rep(wrappedError(b, rep(b.arg("heading"))), "")));
@@ -254,9 +263,9 @@ export function buildToolkit(b: Builder, c: RobotConfig, cal: Calibration): Tool
     b.chain(drive.define, [zeroL, zeroR, rt, tgt, loop, stop]);
   }
 
-  // ---- DRIVE TO LINE (max mm) AT (speed) HEADING (heading).  T8 T12.
-  const driveToLine = defineMyBlock(b, "DRIVE TO LINE MAX %s MM AT %s SPEED HEADING %s",
-    ["mm", "speed", "heading"], 40, nextY(420));
+  // ---- DRIVE TO LINE (max inches) AT (speed) HEADING (heading).  T8 T12.
+  const driveToLine = defineMyBlock(b, "DRIVE TO LINE MAX %s IN AT %s SPEED HEADING %s",
+    ["inches", "speed", "heading"], 40, nextY(420));
   {
     const zeroL = b.add("flippermoremotor_motorSetDegreeCounted", {
       inputs: { PORT: [1, b.selector("flippermoremotor_multiple-port-selector", c.leftMotor)], VALUE: n(0) },
@@ -265,9 +274,9 @@ export function buildToolkit(b: Builder, c: RobotConfig, cal: Calibration): Tool
       inputs: { PORT: [1, b.selector("flippermoremotor_multiple-port-selector", c.rightMotor)], VALUE: n(0) },
     });
     const rt = b.add("flippersensors_resetTimer");
-    const perMm = 360 * c.gearRatio / (Math.PI * c.wheelDiameterMm);
+    const perIn = degreesPerInch(c);
     const tgt = b.varSet("target", rep(
-      b.op("operator_multiply", { NUM1: rep(b.arg("mm")), NUM2: n(Number(perMm.toFixed(4))) }), ""));
+      b.op("operator_multiply", { NUM1: rep(b.arg("inches")), NUM2: n(Number(perIn.toFixed(4))) }), ""));
 
     const body: string[] = [];
     body.push(b.varSet("err", rep(wrappedError(b, rep(b.arg("heading"))), "")));
@@ -346,9 +355,9 @@ export function buildToolkit(b: Builder, c: RobotConfig, cal: Calibration): Tool
     b.chain(squareOnWall.define, [push, w, stop, ry, settle, off]);
   }
 
-  // ---- FOLLOW LINE (mm) AT (speed) SIDE (side).  T8 + PD, not full PID.
-  const followLine = defineMyBlock(b, "FOLLOW LINE %s MM AT %s SPEED SIDE %s",
-    ["mm", "speed", "side"], 40, nextY(420));
+  // ---- FOLLOW LINE (inches) AT (speed) SIDE (side).  T8 + PD, not full PID.
+  const followLine = defineMyBlock(b, "FOLLOW LINE %s IN AT %s SPEED SIDE %s",
+    ["inches", "speed", "side"], 40, nextY(420));
   {
     const zeroL = b.add("flippermoremotor_motorSetDegreeCounted", {
       inputs: { PORT: [1, b.selector("flippermoremotor_multiple-port-selector", c.leftMotor)], VALUE: n(0) },
@@ -357,9 +366,9 @@ export function buildToolkit(b: Builder, c: RobotConfig, cal: Calibration): Tool
       inputs: { PORT: [1, b.selector("flippermoremotor_multiple-port-selector", c.rightMotor)], VALUE: n(0) },
     });
     const rt = b.add("flippersensors_resetTimer");
-    const perMm = 360 * c.gearRatio / (Math.PI * c.wheelDiameterMm);
+    const perIn = degreesPerInch(c);
     const tgt = b.varSet("target", rep(
-      b.op("operator_multiply", { NUM1: rep(b.arg("mm")), NUM2: n(Number(perMm.toFixed(4))) }), ""));
+      b.op("operator_multiply", { NUM1: rep(b.arg("inches")), NUM2: n(Number(perIn.toFixed(4))) }), ""));
     const p0 = b.varSet("lastErr", s("0"));
 
     const body: string[] = [];
