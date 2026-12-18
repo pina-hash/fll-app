@@ -24,3 +24,7 @@ Mr. Pina: "can you space the custom blocks more efficiently. its currently kinda
 - A fourth-grade how-to PDF went to the coaches outside the repo (project folder `fll-toolkit/`).
 
 NOT verified: the layout and the how-to's app steps on a real iPad in the SPIKE App. The heights are the width and height model's estimates, not a render.
+
+## Same day: the default robot is the teams' BOB 1
+
+Mr. Pina: "movement motors are D+C for that library. update accordingly", then his card pick "Arms E+F, sensors A+B". `DEFAULT_CONFIG` is now drive D (left) and C (right), pair `DC`, attachments E and F, colour sensors A (left) and B (right), a 55.2 mm wheel (17.35 cm per turn) and a 105 mm track; the wheel and track come from an earlier chat about BOB 1 and were not re-measured. `tests/codegen-ports.test.ts` now pins its rule tests to a fixed `STANDARD` fixture instead of reading the default, so the rules it proves did not move with the robot.
