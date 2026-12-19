@@ -68,11 +68,11 @@ export function buildSelfTest(b: Builder, c: RobotConfig, cal: Calibration) {
   gradedTurn(-90, "3");   // quarter turn left, exercises negative headings
   gradedTurn(179, "4");   // near the wrap boundary, the case T2 exists for
 
-  // Ungraded: drive a known distance for a tape measure. Nothing on the hub can
+  // Ungraded: drive a known distance (12 inches) for a tape measure. Nothing on the hub can
   // measure the floor, so this reports nothing and is checked by hand.
   seq.push(write("5"));
   seq.push(wait(2));
-  seq.push(callMyBlock(b, tk.drive, [n(300), n(40), n(179)]));
+  seq.push(callMyBlock(b, tk.drive, [n(12), n(40), n(179)]));
   seq.push(wait(2));
   seq.push(write("END"));
 

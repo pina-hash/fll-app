@@ -6,7 +6,7 @@
 // returned and a caller that never looks at `findings` cannot hand them to
 // anybody, because there are no bytes to hand over unless it is clean.
 
-import { Builder, resetIds } from './blocks.js';
+import { Builder, n, resetIds } from './blocks.js';
 import { layout, measure } from './layout.js';
 import {
 	pack,
@@ -17,7 +17,7 @@ import {
 	type PackOpts
 } from './package.js';
 import { buildSelfTest } from './selftest.js';
-import { buildToolkit, type Calibration, type RobotConfig } from './toolkit.js';
+import { buildToolkit, callMyBlock, type Calibration, type RobotConfig } from './toolkit.js';
 
 export interface GeneratedProject {
 	/** What the SPIKE App will call it. */
@@ -119,7 +119,11 @@ export function generateProjects(c: RobotConfig, cal: Calibration): GeneratedPro
 	const src: EmitSource = { config: c, calibration: cal };
 	return [
 		emit('FLL Toolkit v1', 19, 'FLL_Toolkit_v1.llsp3', src, (b) => {
-			buildToolkit(b, c, cal);
+			const tk = buildToolkit(b, c, cal);
+			// A starter program top-left, so the file opens on the place the team
+			// builds rather than on a My Block definition (2026-12-18).
+			const hat = b.add('flipperevents_whenProgramStarts', { topLevel: true, x: 40, y: 40 });
+			b.chain(hat, [callMyBlock(b, tk.startRun, [n(1), n(40)])]);
 		}),
 		emit('FLL Toolkit Self Test', 18, 'FLL_Toolkit_SelfTest.llsp3', src, (b) => {
 			buildSelfTest(b, c, cal);

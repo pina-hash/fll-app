@@ -12,8 +12,21 @@ import type { Blocks } from "./blocks.js";
 // ran 5 to 8 percent short on every stack containing a C-block.
 const BLOCK_H = 52;
 const CWRAP_H = 56;      // a C-block's mouth costs more than a statement's height
-const COL_GAP = 200;
-const ROW_GAP = 320;     // empty canvas is free; overlap is not
+const COL_GAP = 120;
+// Was 320 with a 1.2 height margin. On an iPad (where the teams code, Mr. Pina
+// 2026-12-18) every empty screen is a swipe, and he found the toolkit "kinda
+// painful to look through". The margin and gap are now sized to keep stacks
+// apart without a screen of nothing between them.
+const ROW_GAP = 120;
+const H_MARGIN = 1.1;
+/**
+ * Room kept on the left for the team's own program ("with space to make the
+ * custom block program itself", 2026-12-18). Program stacks live here; My
+ * Block definitions start to the right of it.
+ */
+export const PROGRAM_W = 1400;
+/** A shelf row of definitions is at most this wide, so a row is a sideways swipe or two. */
+const SHELF_W = 2400;
 const LABEL_W = 150;     // a statement block's own label text
 const REP_W = 105;        // a reporter's own label and chrome
 const LITERAL_W = 62;     // an inline number or text slot
@@ -58,42 +71,48 @@ export function measure(B: Blocks, root: string): { h: number; w: number } {
   // Both models estimate what the app's renderer does; neither can be validated
   // from here. Margins cost empty canvas. Being short costs an overlapping,
   // unreadable, unauditable file.
-  return { h: Math.round(h * 1.2), w: Math.round(w * 1.15) };
+  return { h: Math.round(h * H_MARGIN), w: Math.round(w * 1.15) };
 }
 
 /**
- * Place every top-level stack in a single column, in definition order.
+ * Program stacks (a hat and what hangs under it) go first, top-left, in one
+ * column: that is where the SPIKE App opens, and where the team builds.
+ * My Block definitions go to the right of the program area, in SHELF ROWS in
+ * definition order: left to right, then the next row. A row holds consecutive
+ * stacks while they fit in SHELF_W, so the two small RUN MOTOR blocks share a
+ * row instead of each costing a screen, and reading order is never scrambled.
  *
- * Multi-column packing was tried and abandoned for two reasons. Filling the
- * shortest column scrambles reading order: it exiled TURN TO, the second block
- * anyone needs, to a column three thousand units off screen. And column width
- * depends on the width model, which cannot be validated from here, so every
- * layout bug became a width-estimate bug.
- *
- * One column removes the dependency rather than tuning it. Vertical scrolling is
- * the natural gesture, definition order is preserved, and horizontal overlap is
- * not merely unlikely but impossible.
+ * History: a shortest-column packer exiled TURN TO three thousand units off
+ * screen, and one column fixed that at the price of a 13,000-unit scroll.
+ * Shelves keep the order and drop the scroll. Width is still an estimate, so a
+ * row is sized to its widest member plus COL_GAP and V11 checks the result.
  */
-export function layout(B: Blocks, columns = 1, originX = 40, originY = 40): number {
+export function layout(B: Blocks, originX = 40, originY = 40): void {
   const roots = Object.keys(B).filter(k => B[k].topLevel);
-  if (!roots.length) return 0;
-  const sized = roots.map(k => ({ k, ...measure(B, k) }));
-  const widest = Math.max(...sized.map(s => s.w));
-  // A stack wider than a sane canvas gets its own column rather than being packed
-  // beside another. Columns are sized to the widest stack, never to an average.
-  if (widest > 2200) columns = Math.min(columns, 2);
-  if (widest > 3400) columns = 1;
-  const colW = widest + COL_GAP;
-  const colY = new Array(columns).fill(originY);
+  if (!roots.length) return;
+  const sized = roots.map(k => ({ k, def: B[k].opcode === "procedures_definition", ...measure(B, k) }));
 
-  for (const s of sized) {
-    let c = 0;
-    for (let i = 1; i < columns; i++) if (colY[i] < colY[c]) c = i;
-    B[s.k].x = originX + c * colW;
-    B[s.k].y = colY[c];
-    colY[c] += s.h + ROW_GAP;
+  let py = originY, programW = 0;
+  for (const s of sized.filter(s => !s.def)) {
+    B[s.k].x = originX;
+    B[s.k].y = py;
+    py += s.h + ROW_GAP;
+    programW = Math.max(programW, s.w);
   }
-  return columns;
+
+  const defX = originX + Math.max(PROGRAM_W, programW + COL_GAP);
+  let x = defX, y = originY, rowH = 0;
+  for (const s of sized.filter(s => s.def)) {
+    if (x > defX && x + s.w > defX + SHELF_W) {
+      y += rowH + ROW_GAP;
+      x = defX;
+      rowH = 0;
+    }
+    B[s.k].x = x;
+    B[s.k].y = y;
+    x += s.w + COL_GAP;
+    rowH = Math.max(rowH, s.h);
+  }
 }
 
 /** V11: no two top-level stacks may overlap. */

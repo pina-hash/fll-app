@@ -14,20 +14,22 @@ export const PORTS = ['A', 'B', 'C', 'D', 'E', 'F'] as const;
 export const YAW_AXES = ['up', 'down', 'front', 'back', 'left', 'right'] as const;
 
 /**
- * A standard SPIKE Prime driving base: 56 mm wheels driven directly off A and
- * B as a movement pair, colour sensors on E and F, two attachment motors on C
- * and D.
+ * The Bosco Tech teams' driving base (BOB 1), Mr. Pina 2026-12-18: "movement
+ * motors are D+C for that library". Left drive D, right drive C, attachment
+ * motors E and F, 17.35 cm of travel per wheel turn (a 55.2 mm wheel) and a
+ * 10.5 cm track, from an earlier chat about BOB 1. The colour sensors take the
+ * two ports left, A (left) and B (right); that pair is the one assumption.
  */
 export const DEFAULT_CONFIG: RobotConfig = {
-	wheelDiameterMm: 56,
-	trackWidthMm: 112,
+	wheelDiameterMm: 55.2,
+	trackWidthMm: 105,
 	gearRatio: 1,
-	movementPair: 'AB',
-	leftMotor: 'A',
-	rightMotor: 'B',
-	attachmentMotors: ['C', 'D'],
-	leftColorPort: 'E',
-	rightColorPort: 'F',
+	movementPair: 'DC',
+	leftMotor: 'D',
+	rightMotor: 'C',
+	attachmentMotors: ['E', 'F'],
+	leftColorPort: 'A',
+	rightColorPort: 'B',
 	yawAxis: 'up'
 };
 

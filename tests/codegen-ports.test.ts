@@ -34,6 +34,21 @@ import type { RobotConfig } from '../src/lib/codegen/toolkit';
 
 const ALL: Port[] = [...PORTS];
 
+/**
+ * A fixed fixture for the rule tests below: drive A+B, attachments C+D, colour
+ * E+F. Pinned here, not read from DEFAULT_CONFIG, so moving the default to the
+ * teams' robot (drive D+C, 2026-12-18) does not rewrite what these rules prove.
+ */
+const STANDARD: RobotConfig = {
+	...DEFAULT_CONFIG,
+	movementPair: 'AB',
+	leftMotor: 'A',
+	rightMotor: 'B',
+	attachmentMotors: ['C', 'D'],
+	leftColorPort: 'E',
+	rightColorPort: 'F'
+};
+
 describe('the map the default configuration describes', () => {
 	const map = portMapFromConfig(DEFAULT_CONFIG);
 
@@ -132,7 +147,7 @@ describe('a stored row that already disagrees is REPAIRED, not carried forward',
 	 * so the disagreement does not survive the first save.
 	 */
 	const broken: RobotConfig = {
-		...DEFAULT_CONFIG,
+		...STANDARD,
 		leftMotor: 'C',
 		rightMotor: 'D',
 		movementPair: 'AB',
@@ -156,7 +171,7 @@ describe('a stored row that already disagrees is REPAIRED, not carried forward',
 		// attachment_motors is an array and the drive columns are scalars; when
 		// they overlap, the scalar is the one to believe, so the port stops being
 		// listed as an attachment rather than being both.
-		const overlapping: RobotConfig = { ...DEFAULT_CONFIG, attachmentMotors: ['A', 'C', 'D'] };
+		const overlapping: RobotConfig = { ...STANDARD, attachmentMotors: ['A', 'C', 'D'] };
 		const ports = configPortsFromMap(portMapFromConfig(overlapping))!;
 		expect(ports.attachmentMotors).not.toContain('A');
 		expect(ports.attachmentMotors).toEqual(['C', 'D']);
@@ -165,7 +180,7 @@ describe('a stored row that already disagrees is REPAIRED, not carried forward',
 });
 
 describe('the rules that keep a nine-year-old out of an unusable state', () => {
-	const base = portMapFromConfig(DEFAULT_CONFIG);
+	const base = portMapFromConfig(STANDARD);
 
 	test('moving the left drive to an occupied port SWAPS, keeping the map complete', () => {
 		// A is left drive and C is an attachment in the default map.
