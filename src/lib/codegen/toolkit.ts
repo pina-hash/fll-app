@@ -250,8 +250,13 @@ export function buildToolkit(b: Builder, c: RobotConfig, cal: Calibration): Tool
     body.push(b.varSet("mag", rep(
       b.op("operator_mathop", { NUM: rep(b.varRead("corr")) }, { OPERATOR: ["abs", null] }), "")));
     body.push(clampGuard(b, "corr", "err", 30, "operator_gt"));
-    const lspd = b.op("operator_subtract", { NUM1: rep(b.arg("speed")), NUM2: rep(b.varRead("corr")) });
-    const rspd = b.op("operator_add", { NUM1: rep(b.arg("speed")), NUM2: rep(b.varRead("corr")) });
+    // Heading correction steers the SAME way TURN TO does: a positive error
+    // speeds the left wheel. The first version slowed it instead, the opposite
+    // of TURN TO, so on the teams' robot (2026-12-18) any small drift fed itself
+    // and DRIVE curled into a hard turn. The two blocks cannot both be right
+    // with opposite signs; this makes them agree.
+    const lspd = b.op("operator_add", { NUM1: rep(b.arg("speed")), NUM2: rep(b.varRead("corr")) });
+    const rspd = b.op("operator_subtract", { NUM1: rep(b.arg("speed")), NUM2: rep(b.varRead("corr")) });
     body.push(b.add("flippermoremove_startDualSpeed", { inputs: { LEFT: rep(lspd), RIGHT: rep(rspd) } }));
     for (let i = 0; i < body.length - 1; i++) b.blocks[body[i]].next = body[i + 1];
 
@@ -285,8 +290,13 @@ export function buildToolkit(b: Builder, c: RobotConfig, cal: Calibration): Tool
     body.push(b.varSet("mag", rep(
       b.op("operator_mathop", { NUM: rep(b.varRead("corr")) }, { OPERATOR: ["abs", null] }), "")));
     body.push(clampGuard(b, "corr", "err", 30, "operator_gt"));
-    const lspd = b.op("operator_subtract", { NUM1: rep(b.arg("speed")), NUM2: rep(b.varRead("corr")) });
-    const rspd = b.op("operator_add", { NUM1: rep(b.arg("speed")), NUM2: rep(b.varRead("corr")) });
+    // Heading correction steers the SAME way TURN TO does: a positive error
+    // speeds the left wheel. The first version slowed it instead, the opposite
+    // of TURN TO, so on the teams' robot (2026-12-18) any small drift fed itself
+    // and DRIVE curled into a hard turn. The two blocks cannot both be right
+    // with opposite signs; this makes them agree.
+    const lspd = b.op("operator_add", { NUM1: rep(b.arg("speed")), NUM2: rep(b.varRead("corr")) });
+    const rspd = b.op("operator_subtract", { NUM1: rep(b.arg("speed")), NUM2: rep(b.varRead("corr")) });
     body.push(b.add("flippermoremove_startDualSpeed", { inputs: { LEFT: rep(lspd), RIGHT: rep(rspd) } }));
     for (let i = 0; i < body.length - 1; i++) b.blocks[body[i]].next = body[i + 1];
 
